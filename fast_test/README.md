@@ -32,6 +32,7 @@ It reports false alarms on the correct clips, and swaps caught on the [letter-sw
 - **Way 2 looks at every possible timing.** Fast sounds run together, so we don't guess where one ends. This uses CTC forward-backward, and the idea is called Goodness of Pronunciation.
 - **Way 2 may say "unsure".** One reading must be about 20 times more likely than the other before it decides. We set that number before seeing results, and must not tune it on these clips.
 - **A sound that isn't a known likely mistake gives "unsure", not "mistake".**
+- **Some places have two correct sounds.** [exceptions.json](../exceptions.json) lists them with the reason and source, and the checker accepts either.
 - **Length is ignored here.** Madd needs its own test.
 
 ## Limits

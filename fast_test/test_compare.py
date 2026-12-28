@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from compare import Vocab, expected_sounds, likelihoods, load_clips, way1, way2
+from compare import EXCEPTIONS, Vocab, check, expected_sounds, likelihoods, load_clips, way1, way2
 
 SYMBOLS = ["_"] + sorted(set("ءبتثجحخدذرزسشصضطظعغفقكلمنهويا\u064e\u064f\u0650\u06e5\u06e6ڇں"))
 VOCAB = Vocab(SYMBOLS, blank=0)
@@ -105,6 +105,35 @@ class Ways(unittest.TestCase):
         lp[0, a], lp[0, b] = np.log(0.45), np.log(0.53)
         self.assertEqual(way1(lp, self.exp, VOCAB)[0], "flag")
         self.assertEqual(way2(lp, self.exp, VOCAB)[0][0], "unsure")
+
+
+class Exceptions(unittest.TestCase):
+    SOUNDS = "لَستَ مُصَيطِر"      # a made-up line with one saad and one seen
+
+    def verdicts(self, said, **place):
+        res = check({"kind": "normal", "sounds": self.SOUNDS, **place}, scores(said), VOCAB)
+        return set(res[1]), set(res[2])
+
+    def test_both_sounds_are_correct_at_the_exceptions(self):
+        self.assertEqual(set(EXCEPTIONS), {(88, 22), (52, 37)})
+        for sura, aya in EXCEPTIONS:
+            for said in (self.SOUNDS, self.SOUNDS.replace("ص", "س")):
+                self.assertEqual(self.verdicts(said, sura=sura, aya=aya), ({"correct"}, {"correct"}))
+
+    def test_other_sounds_are_still_noticed_there(self):
+        one, two = self.verdicts(self.SOUNDS.replace("ص", "م"), sura=88, aya=22)
+        self.assertIn("flag", one)
+        self.assertIn("unsure", two)
+
+    def test_the_other_seen_in_the_ayah_is_not_excused(self):
+        one, two = self.verdicts(self.SOUNDS.replace("س", "ص"), sura=88, aya=22)
+        self.assertIn("flag", one)
+        self.assertIn("flag", two)
+
+    def test_no_exception_elsewhere(self):
+        one, two = self.verdicts(self.SOUNDS.replace("ص", "س"), sura=88, aya=21)
+        self.assertIn("flag", one)
+        self.assertIn("flag", two)
 
 
 class Data(unittest.TestCase):

@@ -1,0 +1,12 @@
+[
+ {
+  "sura": 88, "aya": 22, "sound": "ص", "also_correct": "س",
+  "reason": "Written with ص and read with ص or س. Published sources disagree on whether both are allowed, so the project owner decided on 2026-12-28 to accept both. A tajweed reviewer has not confirmed this yet.",
+  "sources": ["https://al-dirassa.com/en/small-sin-above-sad-tajweed-rule", "https://islamqa.org/hanafi/fatwacentre/270682/holy-quran-letter-seen-written-above-the-letter-saad/"]
+ },
+ {
+  "sura": 52, "aya": 37, "sound": "ص", "also_correct": "س",
+  "reason": "Written with ص and a small س. Both sources allow both sounds. A tajweed reviewer has not confirmed this yet.",
+  "sources": ["https://al-dirassa.com/en/small-sin-above-sad-tajweed-rule", "https://islamqa.org/hanafi/fatwacentre/270682/holy-quran-letter-seen-written-above-the-letter-saad/"]
+ }
+]
