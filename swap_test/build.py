@@ -23,6 +23,11 @@ NAMES = {"ض": "ض (daad)", "ظ": "ظ (zaa)", "ص": "ص (saad)", "س": "س (seen
 MOSHAF = MoshafAttributes(rewaya="hafs", madd_monfasel_len=4, madd_mottasel_len=4,
                           madd_mottasel_waqf=4, madd_aared_len=4)
 
+# Written with ص and a small س. The sound tool reads the first two with س. At the
+# last two it can use either letter, and a tajweed reviewer must settle them, so
+# calling either sound a mistake there could be wrong. Keep all four out of tests.
+SAAD_OR_SEEN = {(2, 245), (7, 69), (52, 37), (88, 22)}
+
 
 def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
@@ -40,6 +45,8 @@ def target_word(text, letter):
 
 
 def ayah(p):
+    if (p["sura"], p["aya"]) in SAAD_OR_SEEN:
+        raise ValueError(f"{p['id']}: {p['sura']}:{p['aya']} is written with ص and a small س")
     aya = Aya(p["sura"], p["aya"]).get()
     return {**p, "text": aya.uthmani, "sounds": quran_phonetizer(aya.uthmani, MOSHAF).phonemes}
 
