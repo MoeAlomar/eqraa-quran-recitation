@@ -2,7 +2,7 @@
 
     python swap_test/score.py transcripts_hisnlabs.csv
 
-The CSV has two columns, clip and text, e.g.  w01_swap,أقول هرب الآن
+The CSV has two columns, clip and text, e.g.  w11_swap,أقول ظل الآن
 Needs only Python, no packages.
 """
 import argparse
@@ -14,7 +14,7 @@ from math import sqrt
 from pathlib import Path
 
 HERE = Path(__file__).parent
-PAIRS = {"ح": "ه", "ه": "ح", "ص": "س", "س": "ص"}
+PAIRS = {"ض": "ظ", "ظ": "ض", "ص": "س", "س": "ص"}
 # Vowels, hamza forms and ta marbuta are spelled differently by word models and
 # phoneme models, so we compare consonants only. ڇ marks qalqala, not a letter.
 IGNORE = set("اأإآٱىويئؤءةۥۦـڇ")
@@ -113,7 +113,7 @@ def report(rows, missing):
     groups = [("All", lambda i: True),
               ("Ordinary words", lambda i: i["group"] == "words"),
               ("Ayat", lambda i: i["group"] == "ayat"),
-              ("haa/ha", lambda i: i["from"] in "حه"),
+              ("daad/zaa", lambda i: i["from"] in "ضظ"),
               ("saad/seen", lambda i: i["from"] in "صس")]
     print(f"{'':<15}| swaps: caught missed unclear | correct: right false-alarm unclear")
     for name, keep in groups:

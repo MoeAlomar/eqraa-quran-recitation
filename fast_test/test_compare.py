@@ -72,22 +72,22 @@ class Likelihoods(unittest.TestCase):
 
 
 class Ways(unittest.TestCase):
-    exp = expected_sounds("حَررب هُوَ", VOCAB)
+    exp = expected_sounds("ضَررب هُوَ", VOCAB)
 
     def test_correct(self):
-        lp = scores("حَررب هُوَ")
+        lp = scores("ضَررب هُوَ")
         self.assertEqual(set(way1(lp, self.exp, VOCAB)), {"correct"})
         self.assertEqual({v for v, _ in way2(lp, self.exp, VOCAB)}, {"correct"})
 
     def test_length_is_not_judged(self):
-        lp = scores("حَرررررب هُوَ")
+        lp = scores("ضَرررررب هُوَ")
         self.assertEqual(set(way1(lp, self.exp, VOCAB)), {"correct"})
         self.assertEqual({v for v, _ in way2(lp, self.exp, VOCAB)}, {"correct"})
 
     def test_likely_mistake_is_flagged(self):
-        lp = scores("هَررب هُوَ")
+        lp = scores("ظَررب هُوَ")
         self.assertEqual(way1(lp, self.exp, VOCAB)[0], "flag")
-        self.assertEqual(way2(lp, self.exp, VOCAB)[0], ("flag", "ه"))
+        self.assertEqual(way2(lp, self.exp, VOCAB)[0], ("flag", "ظ"))
 
     def test_unlikely_sound_is_unsure_in_way2(self):
         lp = scores("مَررب هُوَ")
@@ -95,13 +95,13 @@ class Ways(unittest.TestCase):
         self.assertEqual(way2(lp, self.exp, VOCAB)[0][0], "unsure")
 
     def test_missing_sound(self):
-        lp = scores("حَررب ُوَ")
+        lp = scores("ضَررب ُوَ")
         self.assertEqual(way1(lp, self.exp, VOCAB)[3], "flag")
         self.assertEqual(way2(lp, self.exp, VOCAB)[3][0], "unsure")
 
     def test_unclear_sound_is_not_flagged_by_way2(self):
-        lp = scores("هَررب هُوَ", frames=1)
-        a, b = SYMBOLS.index("ح"), SYMBOLS.index("ه")
+        lp = scores("ظَررب هُوَ", frames=1)
+        a, b = SYMBOLS.index("ض"), SYMBOLS.index("ظ")
         lp[0, a], lp[0, b] = np.log(0.45), np.log(0.53)
         self.assertEqual(way1(lp, self.exp, VOCAB)[0], "flag")
         self.assertEqual(way2(lp, self.exp, VOCAB)[0][0], "unsure")

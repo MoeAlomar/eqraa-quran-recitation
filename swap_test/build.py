@@ -16,9 +16,9 @@ from quran_transcript import Aya, MoshafAttributes, quran_phonetizer
 
 SWAP = Path(__file__).parent
 FAST = SWAP.parent / "fast_test"
-CARRIER = ("أَقُولُ", "الآن")  # same frame for every word; has none of ح ه ص س
+CARRIER = ("أَقُولُ", "الآن")  # same frame for every word; has none of ض ظ ص س
 CARRIER_SOUNDS = ("ءَقُۥۥلُ", "لءَاان")
-NAMES = {"ح": "ح (haa)", "ه": "ه (ha)", "ص": "ص (saad)", "س": "س (seen)"}
+NAMES = {"ض": "ض (daad)", "ظ": "ظ (zaa)", "ص": "ص (saad)", "س": "س (seen)"}
 # The tool needs madd lengths, but neither test judges length.
 MOSHAF = MoshafAttributes(rewaya="hafs", madd_monfasel_len=4, madd_mottasel_len=4,
                           madd_mottasel_waqf=4, madd_aared_len=4)

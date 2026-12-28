@@ -24,10 +24,10 @@ sys.path.insert(0, str(ROOT / "swap_test"))
 from score import align, wilson  # noqa: E402
 
 CONSONANTS = "ءبتثجحخدذرزسشصضطظعغفقكلمنهوي"
-# Mistakes we look for. ح/ه and ص/س are version 1. The rest are common mix-ups
+# Mistakes we look for. ض/ظ and ص/س are the ones we test. The rest are common mix-ups
 # that a tajweed reviewer still has to confirm.
 LIKELY = {}
-for a, b in ["حه", "صس", "قك", "طت", "ضد", "ظز", "ذز", "ثس", "عء"]:
+for a, b in ["ضظ", "صس", "قك", "طت", "ضد", "ظز", "ذز", "ثس", "عء"]:
     LIKELY.setdefault(a, set()).add(b)
     LIKELY.setdefault(b, set()).add(a)
 # Way 2 decides only if one reading is at least e^3, about 20 times, more

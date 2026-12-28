@@ -1,10 +1,10 @@
 {
   "words": [
-    {"id": "w01", "text": "حَرْب", "swapped": "هَرْب", "sounds": "حَرب", "from": "ح", "to": "ه"},
-    {"id": "w02", "text": "حَوْل", "swapped": "هَوْل", "sounds": "حَول", "from": "ح", "to": "ه"},
-    {"id": "w03", "text": "بَحْر", "swapped": "بَهْر", "sounds": "بَحر", "from": "ح", "to": "ه"},
-    {"id": "w04", "text": "سَهَر", "swapped": "سَحَر", "sounds": "سَهَر", "from": "ه", "to": "ح"},
-    {"id": "w05", "text": "هَرَم", "swapped": "حَرَم", "sounds": "هَرَم", "from": "ه", "to": "ح"},
+    {"id": "w11", "text": "ضَلَّ", "swapped": "ظَلَّ", "sounds": "ضَللَ", "from": "ض", "to": "ظ"},
+    {"id": "w12", "text": "حَضَر", "swapped": "حَظَر", "sounds": "حَضَر", "from": "ض", "to": "ظ"},
+    {"id": "w13", "text": "نَضِير", "swapped": "نَظِير", "sounds": "نَضِۦۦر", "from": "ض", "to": "ظ"},
+    {"id": "w14", "text": "ظَنَّ", "swapped": "ضَنَّ", "sounds": "ظَننَ", "from": "ظ", "to": "ض"},
+    {"id": "w15", "text": "حَظّ", "swapped": "حَضّ", "sounds": "حَظظ", "from": "ظ", "to": "ض"},
     {"id": "w06", "text": "صَيْف", "swapped": "سَيْف", "sounds": "صَيف", "from": "ص", "to": "س"},
     {"id": "w07", "text": "صُورَة", "swapped": "سُورَة", "sounds": "صُۥۥرَ", "from": "ص", "to": "س"},
     {"id": "w08", "text": "نَصْر", "swapped": "نَسْر", "sounds": "نَصر", "from": "ص", "to": "س"},
@@ -12,11 +12,11 @@
     {"id": "w10", "text": "سَدّ", "swapped": "صَدّ", "sounds": "سَدد", "from": "س", "to": "ص"}
   ],
   "ayat": [
-    {"id": "a01", "sura": 108, "aya": 2, "from": "ح", "to": "ه"},
-    {"id": "a02", "sura": 112, "aya": 1, "from": "ح", "to": "ه"},
-    {"id": "a03", "sura": 105, "aya": 1, "from": "ح", "to": "ه"},
-    {"id": "a04", "sura": 108, "aya": 3, "from": "ه", "to": "ح"},
-    {"id": "a05", "sura": 102, "aya": 1, "from": "ه", "to": "ح"},
+    {"id": "a11", "sura": 93, "aya": 1, "from": "ض", "to": "ظ"},
+    {"id": "a12", "sura": 99, "aya": 1, "from": "ض", "to": "ظ"},
+    {"id": "a13", "sura": 105, "aya": 2, "from": "ض", "to": "ظ"},
+    {"id": "a14", "sura": 78, "aya": 2, "from": "ظ", "to": "ض"},
+    {"id": "a15", "sura": 88, "aya": 17, "from": "ظ", "to": "ض"},
     {"id": "a06", "sura": 103, "aya": 1, "from": "ص", "to": "س"},
     {"id": "a07", "sura": 112, "aya": 2, "from": "ص", "to": "س"},
     {"id": "a08", "sura": 110, "aya": 1, "from": "ص", "to": "س"},
