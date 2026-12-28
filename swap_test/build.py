@@ -23,9 +23,8 @@ NAMES = {"ض": "ض (daad)", "ظ": "ظ (zaa)", "ص": "ص (saad)", "س": "س (seen
 MOSHAF = MoshafAttributes(rewaya="hafs", madd_monfasel_len=4, madd_mottasel_len=4,
                           madd_mottasel_waqf=4, madd_aared_len=4)
 
-# Written with ص and a small س. The sound tool reads the first two with س. At the
-# last two it can use either letter, and a tajweed reviewer must settle them, so
-# calling either sound a mistake there could be wrong. Keep all four out of tests.
+# Written with ص but read with س (first two), or with either (last two, see
+# exceptions.json). A swap there may not be a mistake, so they can't be swap clips.
 SAAD_OR_SEEN = {(2, 245), (7, 69), (52, 37), (88, 22)}
 
 
@@ -45,8 +44,6 @@ def target_word(text, letter):
 
 
 def ayah(p):
-    if (p["sura"], p["aya"]) in SAAD_OR_SEEN:
-        raise ValueError(f"{p['id']}: {p['sura']}:{p['aya']} is written with ص and a small س")
     aya = Aya(p["sura"], p["aya"]).get()
     return {**p, "text": aya.uthmani, "sounds": quran_phonetizer(aya.uthmani, MOSHAF).phonemes}
 
@@ -61,7 +58,10 @@ def swap_items():
                       "text": f"{CARRIER[0]} {p['text']} {CARRIER[1]}",
                       "swapped": f"{CARRIER[0]} {p['swapped']} {CARRIER[1]}",
                       "sounds": f"{CARRIER_SOUNDS[0]} {p['sounds']} {CARRIER_SOUNDS[1]}"})
-    items += [{**ayah(p), "group": "ayat"} for p in phrases["ayat"]]
+    for p in phrases["ayat"]:
+        if (p["sura"], p["aya"]) in SAAD_OR_SEEN:
+            raise ValueError(f"{p['id']}: {p['sura']}:{p['aya']} can't be a swap clip, see SAAD_OR_SEEN")
+        items.append({**ayah(p), "group": "ayat"})
     for i in items:
         i["target_word"] = target_word(i["text"], i["from"])
         # A doubled symbol is one long sound, so merge repeats before counting.

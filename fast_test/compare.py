@@ -33,6 +33,10 @@ for a, b in ["ضظ", "صس", "قك", "طت", "ضد", "ظز", "ذز", "ثس", "ع
 # Way 2 decides only if one reading is at least e^3, about 20 times, more
 # likely than the other. Set before any results. Don't tune it on test clips.
 MARGIN = 3.0
+# Places where two sounds are both correct: (sura, aya) -> (written, also correct).
+# The reasons and sources are in the file.
+EXCEPTIONS = {(e["sura"], e["aya"]): (e["sound"], e["also_correct"])
+              for e in json.loads((ROOT / "exceptions.json").read_text(encoding="utf-8"))}
 
 
 class Vocab:
@@ -65,9 +69,10 @@ class Expected:
     long: list     # True where a repeat was merged: any length is accepted
     names: list
     judged: list   # positions of the consonants
+    also: dict     # position -> a second sound that is correct there too
 
 
-def expected_sounds(sounds, vocab):
+def expected_sounds(sounds, vocab, exception=None):
     ids, long = [], []
     for i in vocab.tokens(sounds):
         if ids and ids[-1] == i:
@@ -76,7 +81,15 @@ def expected_sounds(sounds, vocab):
             ids.append(i)
             long.append(False)
     names = [vocab.symbols[i] for i in ids]
-    return Expected(ids, long, names, [k for k, n in enumerate(names) if n in CONSONANTS])
+    judged = [k for k, n in enumerate(names) if n in CONSONANTS]
+    also = {}
+    if exception:
+        written, other = exception
+        places = [k for k in judged if names[k] == written]
+        if len(places) != 1:
+            raise ValueError(f"Expected exactly one {written} in: {sounds}")
+        also[places[0]] = other
+    return Expected(ids, long, names, judged, also)
 
 
 def way1(lp, exp, vocab):
@@ -86,7 +99,8 @@ def way1(lp, exp, vocab):
             if k != vocab.blank and (t == 0 or best[t-1] != k)]
     said = [s for t, s in enumerate(said) if s in CONSONANTS and (t == 0 or said[t-1] != s)]
     want = [exp.names[i] for i in exp.judged]
-    return ["correct" if got == w else "flag" for w, got in zip(want, align(want, said))]
+    return ["correct" if got in (exp.names[i], exp.also.get(i, exp.names[i])) else "flag"
+            for i, got in zip(exp.judged, align(want, said))]
 
 
 def likelihoods(lp, ids, long, options, blank):
@@ -166,10 +180,17 @@ def way2(lp, exp, vocab):
     unsure   anything in between: "check this with a teacher"
     """
     options = [vocab.id[c] for c in CONSONANTS]
-    base, swapped, deleted = likelihoods(lp, exp.ids, exp.long, options, vocab.blank)
+    ids = list(exp.ids)
+    base, swapped, deleted = likelihoods(lp, ids, exp.long, options, vocab.blank)
+    for i, other in exp.also.items():
+        # Both sounds are correct here, so expect whichever one fits the audio better.
+        if swapped[i, CONSONANTS.index(other)] > base:
+            ids[i] = vocab.id[other]
+            base, swapped, deleted = likelihoods(lp, ids, exp.long, options, vocab.blank)
     out = []
     for i in exp.judged:
-        gain = {c: swapped[i, k] - base for k, c in enumerate(CONSONANTS) if c != exp.names[i]}
+        right = (exp.names[i], exp.also.get(i))
+        gain = {c: swapped[i, k] - base for k, c in enumerate(CONSONANTS) if c not in right}
         gain[None] = deleted[i] - base           # None: the sound was left out
         best = max(gain, key=gain.get)
         if gain[best] <= -MARGIN:
@@ -194,7 +215,7 @@ def load_clips():
 
 
 def check(clip, lp, vocab):
-    exp = expected_sounds(clip["sounds"], vocab)
+    exp = expected_sounds(clip["sounds"], vocab, EXCEPTIONS.get((clip.get("sura"), clip.get("aya"))))
     one, two = way1(lp, exp, vocab), way2(lp, exp, vocab)
     res = {1: one, 2: [v for v, _ in two]}
     if clip["kind"] == "swap":
