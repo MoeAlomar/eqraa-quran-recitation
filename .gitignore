@@ -1,0 +1,7 @@
+# Voices are private: recordings and what models heard never go in git.
+recordings/
+*.wav
+*.zip
+transcripts*.csv
+__pycache__/
+.venv/
