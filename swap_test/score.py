@@ -44,17 +44,11 @@ def cost(a, b):
     return 0.5 if PAIRS.get(a) == b else 1.5
 
 
-def heard(item, transcript):
-    """Which letter of the pair is in the target slot? None if neither is.
+def align(ref, hyp):
+    """For each expected letter, the letter that landed opposite it, or None.
 
-    This is edit distance: line the two consonant strings up as cheaply as
-    possible, then look at what landed opposite the target letter.
+    This is edit distance: line the two strings up as cheaply as possible.
     """
-    ref = consonants(item["text"])
-    hyp = [c for c, _ in consonants(transcript)]
-    target_pos = item["text"].index(item["from"])
-    target = next(i for i, (_, pos) in enumerate(ref) if pos == target_pos)
-
     n, m = len(ref), len(hyp)
     d = [[0.0] * (m + 1) for _ in range(n + 1)]
     for i in range(n + 1):
@@ -62,21 +56,28 @@ def heard(item, transcript):
             if i == 0 or j == 0:
                 d[i][j] = float(i + j)
             else:
-                d[i][j] = min(d[i-1][j-1] + cost(ref[i-1][0], hyp[j-1]),
+                d[i][j] = min(d[i-1][j-1] + cost(ref[i-1], hyp[j-1]),
                               d[i-1][j] + 1, d[i][j-1] + 1)
-    i, j = n, m
+    out, i, j = [None] * n, n, m
     while i > 0:
-        if j > 0 and d[i][j] == d[i-1][j-1] + cost(ref[i-1][0], hyp[j-1]):
+        if j > 0 and d[i][j] == d[i-1][j-1] + cost(ref[i-1], hyp[j-1]):
             i, j = i - 1, j - 1
-            if i == target:
-                return hyp[j] if hyp[j] in (item["from"], item["to"]) else None
+            out[i] = hyp[j]
         elif d[i][j] == d[i-1][j] + 1:
             i -= 1
-            if i == target:
-                return None
         else:
             j -= 1
-    return None
+    return out
+
+
+def heard(item, transcript):
+    """Which letter of the pair is in the target slot? None if neither is."""
+    ref = consonants(item["text"])
+    hyp = [c for c, _ in consonants(transcript)]
+    target_pos = item["text"].index(item["from"])
+    target = next(i for i, (_, pos) in enumerate(ref) if pos == target_pos)
+    got = align([c for c, _ in ref], hyp)[target]
+    return got if got in (item["from"], item["to"]) else None
 
 
 def outcome(item, version, letter):

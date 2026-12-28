@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Letter-swap recorder</title>
+<title>Recitation test recorder</title>
 <style>
   :root { color-scheme: light dark; --bg:#f6f7f5; --fg:#1d2421; --dim:#5b6660; --line:#ccd3ce; --go:#0b6b50; --rec:#b3261e; }
   @media (prefers-color-scheme: dark) { :root { --bg:#151a18; --fg:#e8ece9; --dim:#a0aca5; --line:#3a4540; --go:#5cc7a3; --rec:#ff8a80; } }
@@ -41,35 +41,30 @@
   <p class="dim">Quran text: <a href="https://tanzil.net">Tanzil Project</a>, Uthmani 1.1, CC BY 3.0, unchanged.</p>
 </main>
 <script>
-const ITEMS = /*ITEMS*/[];
-const NAMES = {"ح":"ح (haa)","ه":"ه (ha)","ص":"ص (saad)","س":"س (seen)"};
-const CLIPS = ITEMS.flatMap(i => [{i, v:"ok"}, {i, v:"swap"}]);
+const PAGE = /*PAGE*/{};
+const CLIPS = PAGE.clips;           // [{name, how, text, green}]
 const takes = new Map();            // clip name -> WAV bytes
 let at = 0, live = null, saved = true, busy = false;
 const $ = id => document.getElementById(id);
-const nameOf = c => `${c.i.id}_${c.v}`;
 
 function show() {
-  const c = CLIPS[at], swap = c.v === "swap", word = c.i.group === "words";
+  const c = CLIPS[at];
   $("count").textContent = `Clip ${at + 1} of ${CLIPS.length}. Recorded: ${takes.size}.`;
-  // An ayah is always shown unchanged. The swap is described, never written.
-  $("how").textContent = !swap ? "Say this correctly:"
-    : word ? "Now say this:"
-    : `Same ayah, but in the green word say ${NAMES[c.i.to]} instead of ${NAMES[c.i.from]}:`;
-  $("text").replaceChildren(...(swap && word ? c.i.swapped : c.i.text).split(" ").flatMap((w, n) => {
+  $("how").textContent = c.how;
+  $("text").replaceChildren(...c.text.split(" ").flatMap((w, n) => {
     const s = document.createElement("span");
     s.textContent = w;
-    if (n === c.i.target_word) s.className = "t";
+    if (n === c.green) s.className = "t";
     return [s, " "];
   }));
-  const wav = takes.get(nameOf(c));
+  const wav = takes.get(c.name);
   URL.revokeObjectURL($("play").src);
   if (wav) $("play").src = URL.createObjectURL(new Blob([wav], {type:"audio/wav"}));
   else { $("play").removeAttribute("src"); $("play").load(); }
   buttons();
 }
 function buttons() {
-  $("rec").textContent = live ? "Stop" : takes.has(nameOf(CLIPS[at])) ? "Record again" : "Record";
+  $("rec").textContent = live ? "Stop" : takes.has(CLIPS[at].name) ? "Record again" : "Record";
   $("rec").classList.toggle("on", !!live);
   $("rec").disabled = busy;
   $("back").disabled = !!live || busy || at === 0;
@@ -114,7 +109,7 @@ async function stop() {
   const pcm = (await off.startRendering()).getChannelData(0);
   let peak = 0; for (const x of pcm) peak = Math.max(peak, Math.abs(x));
   if (peak < 0.02) throw new Error("Almost silent, so I didn't keep it. Check the microphone.");
-  takes.set(nameOf(CLIPS[at]), wav(pcm)); saved = false;
+  takes.set(CLIPS[at].name, wav(pcm)); saved = false;
   if (peak > 0.99) note("Too loud, so the sound is distorted. Move back a little and record again.", true);
   else note("Recorded. Play it back to check.");
 }
@@ -161,9 +156,10 @@ $("rec").onclick = async () => {
 $("back").onclick = () => { at--; note(""); show(); };
 $("next").onclick = () => { at++; note(""); show(); };
 $("save").onclick = () => {
+  const files = [...takes].map(([n, d]) => [`${n}.wav`, d]);
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(zip([...takes].map(([n, d]) => [`${n}.wav`, d])));
-  a.download = "swap_test_recordings.zip"; a.click();
+  a.href = URL.createObjectURL(zip(files));
+  a.download = PAGE.zip; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   saved = true;
   note(`Saved ${takes.size} of ${CLIPS.length} clips to your Downloads folder.`);

@@ -1,15 +1,15 @@
 {
   "words": [
-    {"id": "w01", "text": "حَرْب", "swapped": "هَرْب", "from": "ح", "to": "ه"},
-    {"id": "w02", "text": "حَوْل", "swapped": "هَوْل", "from": "ح", "to": "ه"},
-    {"id": "w03", "text": "بَحْر", "swapped": "بَهْر", "from": "ح", "to": "ه"},
-    {"id": "w04", "text": "سَهَر", "swapped": "سَحَر", "from": "ه", "to": "ح"},
-    {"id": "w05", "text": "هَرَم", "swapped": "حَرَم", "from": "ه", "to": "ح"},
-    {"id": "w06", "text": "صَيْف", "swapped": "سَيْف", "from": "ص", "to": "س"},
-    {"id": "w07", "text": "صُورَة", "swapped": "سُورَة", "from": "ص", "to": "س"},
-    {"id": "w08", "text": "نَصْر", "swapped": "نَسْر", "from": "ص", "to": "س"},
-    {"id": "w09", "text": "سَارَ", "swapped": "صَارَ", "from": "س", "to": "ص"},
-    {"id": "w10", "text": "سَدّ", "swapped": "صَدّ", "from": "س", "to": "ص"}
+    {"id": "w01", "text": "حَرْب", "swapped": "هَرْب", "sounds": "حَرب", "from": "ح", "to": "ه"},
+    {"id": "w02", "text": "حَوْل", "swapped": "هَوْل", "sounds": "حَول", "from": "ح", "to": "ه"},
+    {"id": "w03", "text": "بَحْر", "swapped": "بَهْر", "sounds": "بَحر", "from": "ح", "to": "ه"},
+    {"id": "w04", "text": "سَهَر", "swapped": "سَحَر", "sounds": "سَهَر", "from": "ه", "to": "ح"},
+    {"id": "w05", "text": "هَرَم", "swapped": "حَرَم", "sounds": "هَرَم", "from": "ه", "to": "ح"},
+    {"id": "w06", "text": "صَيْف", "swapped": "سَيْف", "sounds": "صَيف", "from": "ص", "to": "س"},
+    {"id": "w07", "text": "صُورَة", "swapped": "سُورَة", "sounds": "صُۥۥرَ", "from": "ص", "to": "س"},
+    {"id": "w08", "text": "نَصْر", "swapped": "نَسْر", "sounds": "نَصر", "from": "ص", "to": "س"},
+    {"id": "w09", "text": "سَارَ", "swapped": "صَارَ", "sounds": "سَاارَ", "from": "س", "to": "ص"},
+    {"id": "w10", "text": "سَدّ", "swapped": "صَدّ", "sounds": "سَدد", "from": "س", "to": "ص"}
   ],
   "ayat": [
     {"id": "a01", "sura": 108, "aya": 2, "from": "ح", "to": "ه"},

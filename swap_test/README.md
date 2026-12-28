@@ -50,7 +50,7 @@ This is one voice and 40 clips, so it's a first look, not proof. Even 18 of 20 f
 | File | Job |
 |---|---|
 | `phrases.json` | The 20 phrases. Edit this, then run `build.py` |
-| `build.py` | Fetches ayah text and builds the two files below |
+| `build.py` | Fetches ayah text and builds the two files below, here and in `fast_test` |
 | `items.json`, `record.html` | Built files. Don't edit them |
-| `template.html` | Source of the recording page |
+| `template.html` | Source of both recording pages |
 | `score.py`, `test_score.py` | Scoring and its tests: `cd swap_test && python -m unittest` |

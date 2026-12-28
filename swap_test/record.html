@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Letter-swap recorder</title>
+<title>Recitation test recorder</title>
 <style>
   :root { color-scheme: light dark; --bg:#f6f7f5; --fg:#1d2421; --dim:#5b6660; --line:#ccd3ce; --go:#0b6b50; --rec:#b3261e; }
   @media (prefers-color-scheme: dark) { :root { --bg:#151a18; --fg:#e8ece9; --dim:#a0aca5; --line:#3a4540; --go:#5cc7a3; --rec:#ff8a80; } }
@@ -41,226 +41,274 @@
   <p class="dim">Quran text: <a href="https://tanzil.net">Tanzil Project</a>, Uthmani 1.1, CC BY 3.0, unchanged.</p>
 </main>
 <script>
-const ITEMS = [
- {
-  "id": "w01",
-  "text": "أَقُولُ حَرْب الآن",
-  "swapped": "أَقُولُ هَرْب الآن",
-  "from": "ح",
-  "to": "ه",
-  "group": "words",
-  "target_word": 1
- },
- {
-  "id": "w02",
-  "text": "أَقُولُ حَوْل الآن",
-  "swapped": "أَقُولُ هَوْل الآن",
-  "from": "ح",
-  "to": "ه",
-  "group": "words",
-  "target_word": 1
- },
- {
-  "id": "w03",
-  "text": "أَقُولُ بَحْر الآن",
-  "swapped": "أَقُولُ بَهْر الآن",
-  "from": "ح",
-  "to": "ه",
-  "group": "words",
-  "target_word": 1
- },
- {
-  "id": "w04",
-  "text": "أَقُولُ سَهَر الآن",
-  "swapped": "أَقُولُ سَحَر الآن",
-  "from": "ه",
-  "to": "ح",
-  "group": "words",
-  "target_word": 1
- },
- {
-  "id": "w05",
-  "text": "أَقُولُ هَرَم الآن",
-  "swapped": "أَقُولُ حَرَم الآن",
-  "from": "ه",
-  "to": "ح",
-  "group": "words",
-  "target_word": 1
- },
- {
-  "id": "w06",
-  "text": "أَقُولُ صَيْف الآن",
-  "swapped": "أَقُولُ سَيْف الآن",
-  "from": "ص",
-  "to": "س",
-  "group": "words",
-  "target_word": 1
- },
- {
-  "id": "w07",
-  "text": "أَقُولُ صُورَة الآن",
-  "swapped": "أَقُولُ سُورَة الآن",
-  "from": "ص",
-  "to": "س",
-  "group": "words",
-  "target_word": 1
- },
- {
-  "id": "w08",
-  "text": "أَقُولُ نَصْر الآن",
-  "swapped": "أَقُولُ نَسْر الآن",
-  "from": "ص",
-  "to": "س",
-  "group": "words",
-  "target_word": 1
- },
- {
-  "id": "w09",
-  "text": "أَقُولُ سَارَ الآن",
-  "swapped": "أَقُولُ صَارَ الآن",
-  "from": "س",
-  "to": "ص",
-  "group": "words",
-  "target_word": 1
- },
- {
-  "id": "w10",
-  "text": "أَقُولُ سَدّ الآن",
-  "swapped": "أَقُولُ صَدّ الآن",
-  "from": "س",
-  "to": "ص",
-  "group": "words",
-  "target_word": 1
- },
- {
-  "id": "a01",
-  "sura": 108,
-  "aya": 2,
-  "from": "ح",
-  "to": "ه",
-  "group": "ayat",
-  "text": "فَصَلِّ لِرَبِّكَ وَٱنْحَرْ",
-  "target_word": 2
- },
- {
-  "id": "a02",
-  "sura": 112,
-  "aya": 1,
-  "from": "ح",
-  "to": "ه",
-  "group": "ayat",
-  "text": "قُلْ هُوَ ٱللَّهُ أَحَدٌ",
-  "target_word": 3
- },
- {
-  "id": "a03",
-  "sura": 105,
-  "aya": 1,
-  "from": "ح",
-  "to": "ه",
-  "group": "ayat",
-  "text": "أَلَمْ تَرَ كَيْفَ فَعَلَ رَبُّكَ بِأَصْحَـٰبِ ٱلْفِيلِ",
-  "target_word": 5
- },
- {
-  "id": "a04",
-  "sura": 108,
-  "aya": 3,
-  "from": "ه",
-  "to": "ح",
-  "group": "ayat",
-  "text": "إِنَّ شَانِئَكَ هُوَ ٱلْأَبْتَرُ",
-  "target_word": 2
- },
- {
-  "id": "a05",
-  "sura": 102,
-  "aya": 1,
-  "from": "ه",
-  "to": "ح",
-  "group": "ayat",
-  "text": "أَلْهَىٰكُمُ ٱلتَّكَاثُرُ",
-  "target_word": 0
- },
- {
-  "id": "a06",
-  "sura": 103,
-  "aya": 1,
-  "from": "ص",
-  "to": "س",
-  "group": "ayat",
-  "text": "وَٱلْعَصْرِ",
-  "target_word": 0
- },
- {
-  "id": "a07",
-  "sura": 112,
-  "aya": 2,
-  "from": "ص",
-  "to": "س",
-  "group": "ayat",
-  "text": "ٱللَّهُ ٱلصَّمَدُ",
-  "target_word": 1
- },
- {
-  "id": "a08",
-  "sura": 110,
-  "aya": 1,
-  "from": "ص",
-  "to": "س",
-  "group": "ayat",
-  "text": "إِذَا جَآءَ نَصْرُ ٱللَّهِ وَٱلْفَتْحُ",
-  "target_word": 2
- },
- {
-  "id": "a09",
-  "sura": 114,
-  "aya": 1,
-  "from": "س",
-  "to": "ص",
-  "group": "ayat",
-  "text": "قُلْ أَعُوذُ بِرَبِّ ٱلنَّاسِ",
-  "target_word": 3
- },
- {
-  "id": "a10",
-  "sura": 95,
-  "aya": 2,
-  "from": "س",
-  "to": "ص",
-  "group": "ayat",
-  "text": "وَطُورِ سِينِينَ",
-  "target_word": 1
- }
-];
-const NAMES = {"ح":"ح (haa)","ه":"ه (ha)","ص":"ص (saad)","س":"س (seen)"};
-const CLIPS = ITEMS.flatMap(i => [{i, v:"ok"}, {i, v:"swap"}]);
+const PAGE = {
+ "zip": "swap_test_recordings.zip",
+ "clips": [
+  {
+   "name": "w01_ok",
+   "how": "Say this correctly:",
+   "text": "أَقُولُ حَرْب الآن",
+   "green": 1
+  },
+  {
+   "name": "w01_swap",
+   "how": "Now say this:",
+   "text": "أَقُولُ هَرْب الآن",
+   "green": 1
+  },
+  {
+   "name": "w02_ok",
+   "how": "Say this correctly:",
+   "text": "أَقُولُ حَوْل الآن",
+   "green": 1
+  },
+  {
+   "name": "w02_swap",
+   "how": "Now say this:",
+   "text": "أَقُولُ هَوْل الآن",
+   "green": 1
+  },
+  {
+   "name": "w03_ok",
+   "how": "Say this correctly:",
+   "text": "أَقُولُ بَحْر الآن",
+   "green": 1
+  },
+  {
+   "name": "w03_swap",
+   "how": "Now say this:",
+   "text": "أَقُولُ بَهْر الآن",
+   "green": 1
+  },
+  {
+   "name": "w04_ok",
+   "how": "Say this correctly:",
+   "text": "أَقُولُ سَهَر الآن",
+   "green": 1
+  },
+  {
+   "name": "w04_swap",
+   "how": "Now say this:",
+   "text": "أَقُولُ سَحَر الآن",
+   "green": 1
+  },
+  {
+   "name": "w05_ok",
+   "how": "Say this correctly:",
+   "text": "أَقُولُ هَرَم الآن",
+   "green": 1
+  },
+  {
+   "name": "w05_swap",
+   "how": "Now say this:",
+   "text": "أَقُولُ حَرَم الآن",
+   "green": 1
+  },
+  {
+   "name": "w06_ok",
+   "how": "Say this correctly:",
+   "text": "أَقُولُ صَيْف الآن",
+   "green": 1
+  },
+  {
+   "name": "w06_swap",
+   "how": "Now say this:",
+   "text": "أَقُولُ سَيْف الآن",
+   "green": 1
+  },
+  {
+   "name": "w07_ok",
+   "how": "Say this correctly:",
+   "text": "أَقُولُ صُورَة الآن",
+   "green": 1
+  },
+  {
+   "name": "w07_swap",
+   "how": "Now say this:",
+   "text": "أَقُولُ سُورَة الآن",
+   "green": 1
+  },
+  {
+   "name": "w08_ok",
+   "how": "Say this correctly:",
+   "text": "أَقُولُ نَصْر الآن",
+   "green": 1
+  },
+  {
+   "name": "w08_swap",
+   "how": "Now say this:",
+   "text": "أَقُولُ نَسْر الآن",
+   "green": 1
+  },
+  {
+   "name": "w09_ok",
+   "how": "Say this correctly:",
+   "text": "أَقُولُ سَارَ الآن",
+   "green": 1
+  },
+  {
+   "name": "w09_swap",
+   "how": "Now say this:",
+   "text": "أَقُولُ صَارَ الآن",
+   "green": 1
+  },
+  {
+   "name": "w10_ok",
+   "how": "Say this correctly:",
+   "text": "أَقُولُ سَدّ الآن",
+   "green": 1
+  },
+  {
+   "name": "w10_swap",
+   "how": "Now say this:",
+   "text": "أَقُولُ صَدّ الآن",
+   "green": 1
+  },
+  {
+   "name": "a01_ok",
+   "how": "Say this correctly:",
+   "text": "فَصَلِّ لِرَبِّكَ وَٱنْحَرْ",
+   "green": 2
+  },
+  {
+   "name": "a01_swap",
+   "how": "Same ayah, but in the green word say ه (ha) instead of ح (haa):",
+   "text": "فَصَلِّ لِرَبِّكَ وَٱنْحَرْ",
+   "green": 2
+  },
+  {
+   "name": "a02_ok",
+   "how": "Say this correctly:",
+   "text": "قُلْ هُوَ ٱللَّهُ أَحَدٌ",
+   "green": 3
+  },
+  {
+   "name": "a02_swap",
+   "how": "Same ayah, but in the green word say ه (ha) instead of ح (haa):",
+   "text": "قُلْ هُوَ ٱللَّهُ أَحَدٌ",
+   "green": 3
+  },
+  {
+   "name": "a03_ok",
+   "how": "Say this correctly:",
+   "text": "أَلَمْ تَرَ كَيْفَ فَعَلَ رَبُّكَ بِأَصْحَـٰبِ ٱلْفِيلِ",
+   "green": 5
+  },
+  {
+   "name": "a03_swap",
+   "how": "Same ayah, but in the green word say ه (ha) instead of ح (haa):",
+   "text": "أَلَمْ تَرَ كَيْفَ فَعَلَ رَبُّكَ بِأَصْحَـٰبِ ٱلْفِيلِ",
+   "green": 5
+  },
+  {
+   "name": "a04_ok",
+   "how": "Say this correctly:",
+   "text": "إِنَّ شَانِئَكَ هُوَ ٱلْأَبْتَرُ",
+   "green": 2
+  },
+  {
+   "name": "a04_swap",
+   "how": "Same ayah, but in the green word say ح (haa) instead of ه (ha):",
+   "text": "إِنَّ شَانِئَكَ هُوَ ٱلْأَبْتَرُ",
+   "green": 2
+  },
+  {
+   "name": "a05_ok",
+   "how": "Say this correctly:",
+   "text": "أَلْهَىٰكُمُ ٱلتَّكَاثُرُ",
+   "green": 0
+  },
+  {
+   "name": "a05_swap",
+   "how": "Same ayah, but in the green word say ح (haa) instead of ه (ha):",
+   "text": "أَلْهَىٰكُمُ ٱلتَّكَاثُرُ",
+   "green": 0
+  },
+  {
+   "name": "a06_ok",
+   "how": "Say this correctly:",
+   "text": "وَٱلْعَصْرِ",
+   "green": 0
+  },
+  {
+   "name": "a06_swap",
+   "how": "Same ayah, but in the green word say س (seen) instead of ص (saad):",
+   "text": "وَٱلْعَصْرِ",
+   "green": 0
+  },
+  {
+   "name": "a07_ok",
+   "how": "Say this correctly:",
+   "text": "ٱللَّهُ ٱلصَّمَدُ",
+   "green": 1
+  },
+  {
+   "name": "a07_swap",
+   "how": "Same ayah, but in the green word say س (seen) instead of ص (saad):",
+   "text": "ٱللَّهُ ٱلصَّمَدُ",
+   "green": 1
+  },
+  {
+   "name": "a08_ok",
+   "how": "Say this correctly:",
+   "text": "إِذَا جَآءَ نَصْرُ ٱللَّهِ وَٱلْفَتْحُ",
+   "green": 2
+  },
+  {
+   "name": "a08_swap",
+   "how": "Same ayah, but in the green word say س (seen) instead of ص (saad):",
+   "text": "إِذَا جَآءَ نَصْرُ ٱللَّهِ وَٱلْفَتْحُ",
+   "green": 2
+  },
+  {
+   "name": "a09_ok",
+   "how": "Say this correctly:",
+   "text": "قُلْ أَعُوذُ بِرَبِّ ٱلنَّاسِ",
+   "green": 3
+  },
+  {
+   "name": "a09_swap",
+   "how": "Same ayah, but in the green word say ص (saad) instead of س (seen):",
+   "text": "قُلْ أَعُوذُ بِرَبِّ ٱلنَّاسِ",
+   "green": 3
+  },
+  {
+   "name": "a10_ok",
+   "how": "Say this correctly:",
+   "text": "وَطُورِ سِينِينَ",
+   "green": 1
+  },
+  {
+   "name": "a10_swap",
+   "how": "Same ayah, but in the green word say ص (saad) instead of س (seen):",
+   "text": "وَطُورِ سِينِينَ",
+   "green": 1
+  }
+ ]
+};
+const CLIPS = PAGE.clips;           // [{name, how, text, green}]
 const takes = new Map();            // clip name -> WAV bytes
 let at = 0, live = null, saved = true, busy = false;
 const $ = id => document.getElementById(id);
-const nameOf = c => `${c.i.id}_${c.v}`;
 
 function show() {
-  const c = CLIPS[at], swap = c.v === "swap", word = c.i.group === "words";
+  const c = CLIPS[at];
   $("count").textContent = `Clip ${at + 1} of ${CLIPS.length}. Recorded: ${takes.size}.`;
-  // An ayah is always shown unchanged. The swap is described, never written.
-  $("how").textContent = !swap ? "Say this correctly:"
-    : word ? "Now say this:"
-    : `Same ayah, but in the green word say ${NAMES[c.i.to]} instead of ${NAMES[c.i.from]}:`;
-  $("text").replaceChildren(...(swap && word ? c.i.swapped : c.i.text).split(" ").flatMap((w, n) => {
+  $("how").textContent = c.how;
+  $("text").replaceChildren(...c.text.split(" ").flatMap((w, n) => {
     const s = document.createElement("span");
     s.textContent = w;
-    if (n === c.i.target_word) s.className = "t";
+    if (n === c.green) s.className = "t";
     return [s, " "];
   }));
-  const wav = takes.get(nameOf(c));
+  const wav = takes.get(c.name);
   URL.revokeObjectURL($("play").src);
   if (wav) $("play").src = URL.createObjectURL(new Blob([wav], {type:"audio/wav"}));
   else { $("play").removeAttribute("src"); $("play").load(); }
   buttons();
 }
 function buttons() {
-  $("rec").textContent = live ? "Stop" : takes.has(nameOf(CLIPS[at])) ? "Record again" : "Record";
+  $("rec").textContent = live ? "Stop" : takes.has(CLIPS[at].name) ? "Record again" : "Record";
   $("rec").classList.toggle("on", !!live);
   $("rec").disabled = busy;
   $("back").disabled = !!live || busy || at === 0;
@@ -305,7 +353,7 @@ async function stop() {
   const pcm = (await off.startRendering()).getChannelData(0);
   let peak = 0; for (const x of pcm) peak = Math.max(peak, Math.abs(x));
   if (peak < 0.02) throw new Error("Almost silent, so I didn't keep it. Check the microphone.");
-  takes.set(nameOf(CLIPS[at]), wav(pcm)); saved = false;
+  takes.set(CLIPS[at].name, wav(pcm)); saved = false;
   if (peak > 0.99) note("Too loud, so the sound is distorted. Move back a little and record again.", true);
   else note("Recorded. Play it back to check.");
 }
@@ -352,9 +400,10 @@ $("rec").onclick = async () => {
 $("back").onclick = () => { at--; note(""); show(); };
 $("next").onclick = () => { at++; note(""); show(); };
 $("save").onclick = () => {
+  const files = [...takes].map(([n, d]) => [`${n}.wav`, d]);
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(zip([...takes].map(([n, d]) => [`${n}.wav`, d])));
-  a.download = "swap_test_recordings.zip"; a.click();
+  a.href = URL.createObjectURL(zip(files));
+  a.download = PAGE.zip; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   saved = true;
   note(`Saved ${takes.size} of ${CLIPS.length} clips to your Downloads folder.`);
