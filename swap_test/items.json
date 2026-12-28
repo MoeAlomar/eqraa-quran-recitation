@@ -1,0 +1,192 @@
+[
+ {
+  "id": "w01",
+  "text": "أَقُولُ حَرْب الآن",
+  "swapped": "أَقُولُ هَرْب الآن",
+  "from": "ح",
+  "to": "ه",
+  "group": "words",
+  "target_word": 1
+ },
+ {
+  "id": "w02",
+  "text": "أَقُولُ حَوْل الآن",
+  "swapped": "أَقُولُ هَوْل الآن",
+  "from": "ح",
+  "to": "ه",
+  "group": "words",
+  "target_word": 1
+ },
+ {
+  "id": "w03",
+  "text": "أَقُولُ بَحْر الآن",
+  "swapped": "أَقُولُ بَهْر الآن",
+  "from": "ح",
+  "to": "ه",
+  "group": "words",
+  "target_word": 1
+ },
+ {
+  "id": "w04",
+  "text": "أَقُولُ سَهَر الآن",
+  "swapped": "أَقُولُ سَحَر الآن",
+  "from": "ه",
+  "to": "ح",
+  "group": "words",
+  "target_word": 1
+ },
+ {
+  "id": "w05",
+  "text": "أَقُولُ هَرَم الآن",
+  "swapped": "أَقُولُ حَرَم الآن",
+  "from": "ه",
+  "to": "ح",
+  "group": "words",
+  "target_word": 1
+ },
+ {
+  "id": "w06",
+  "text": "أَقُولُ صَيْف الآن",
+  "swapped": "أَقُولُ سَيْف الآن",
+  "from": "ص",
+  "to": "س",
+  "group": "words",
+  "target_word": 1
+ },
+ {
+  "id": "w07",
+  "text": "أَقُولُ صُورَة الآن",
+  "swapped": "أَقُولُ سُورَة الآن",
+  "from": "ص",
+  "to": "س",
+  "group": "words",
+  "target_word": 1
+ },
+ {
+  "id": "w08",
+  "text": "أَقُولُ نَصْر الآن",
+  "swapped": "أَقُولُ نَسْر الآن",
+  "from": "ص",
+  "to": "س",
+  "group": "words",
+  "target_word": 1
+ },
+ {
+  "id": "w09",
+  "text": "أَقُولُ سَارَ الآن",
+  "swapped": "أَقُولُ صَارَ الآن",
+  "from": "س",
+  "to": "ص",
+  "group": "words",
+  "target_word": 1
+ },
+ {
+  "id": "w10",
+  "text": "أَقُولُ سَدّ الآن",
+  "swapped": "أَقُولُ صَدّ الآن",
+  "from": "س",
+  "to": "ص",
+  "group": "words",
+  "target_word": 1
+ },
+ {
+  "id": "a01",
+  "sura": 108,
+  "aya": 2,
+  "from": "ح",
+  "to": "ه",
+  "group": "ayat",
+  "text": "فَصَلِّ لِرَبِّكَ وَٱنْحَرْ",
+  "target_word": 2
+ },
+ {
+  "id": "a02",
+  "sura": 112,
+  "aya": 1,
+  "from": "ح",
+  "to": "ه",
+  "group": "ayat",
+  "text": "قُلْ هُوَ ٱللَّهُ أَحَدٌ",
+  "target_word": 3
+ },
+ {
+  "id": "a03",
+  "sura": 105,
+  "aya": 1,
+  "from": "ح",
+  "to": "ه",
+  "group": "ayat",
+  "text": "أَلَمْ تَرَ كَيْفَ فَعَلَ رَبُّكَ بِأَصْحَـٰبِ ٱلْفِيلِ",
+  "target_word": 5
+ },
+ {
+  "id": "a04",
+  "sura": 108,
+  "aya": 3,
+  "from": "ه",
+  "to": "ح",
+  "group": "ayat",
+  "text": "إِنَّ شَانِئَكَ هُوَ ٱلْأَبْتَرُ",
+  "target_word": 2
+ },
+ {
+  "id": "a05",
+  "sura": 102,
+  "aya": 1,
+  "from": "ه",
+  "to": "ح",
+  "group": "ayat",
+  "text": "أَلْهَىٰكُمُ ٱلتَّكَاثُرُ",
+  "target_word": 0
+ },
+ {
+  "id": "a06",
+  "sura": 103,
+  "aya": 1,
+  "from": "ص",
+  "to": "س",
+  "group": "ayat",
+  "text": "وَٱلْعَصْرِ",
+  "target_word": 0
+ },
+ {
+  "id": "a07",
+  "sura": 112,
+  "aya": 2,
+  "from": "ص",
+  "to": "س",
+  "group": "ayat",
+  "text": "ٱللَّهُ ٱلصَّمَدُ",
+  "target_word": 1
+ },
+ {
+  "id": "a08",
+  "sura": 110,
+  "aya": 1,
+  "from": "ص",
+  "to": "س",
+  "group": "ayat",
+  "text": "إِذَا جَآءَ نَصْرُ ٱللَّهِ وَٱلْفَتْحُ",
+  "target_word": 2
+ },
+ {
+  "id": "a09",
+  "sura": 114,
+  "aya": 1,
+  "from": "س",
+  "to": "ص",
+  "group": "ayat",
+  "text": "قُلْ أَعُوذُ بِرَبِّ ٱلنَّاسِ",
+  "target_word": 3
+ },
+ {
+  "id": "a10",
+  "sura": 95,
+  "aya": 2,
+  "from": "س",
+  "to": "ص",
+  "group": "ayat",
+  "text": "وَطُورِ سِينِينَ",
+  "target_word": 1
+ }
+]
