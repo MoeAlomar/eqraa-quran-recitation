@@ -38,6 +38,10 @@ sounds come from `quran-transcript`, unchanged.
 The QuranMB speakers make real letter mistakes, so there some marks on unchanged words may be right. The words whose
 consonants the experts marked as correct are shown separately. No clip is left out of the 1,143 with a matched text.
 
+**Found after the run (code unchanged):** rule 9 is not fully true. If the changed word was already marked in the unchanged
+clip, it still counts as caught, and so does an earlier "added" mark at that spot. This can only help the QuranMB numbers,
+where 2.7% of the words were already marked. Our own clips had no such marks.
+
 ## Run
 
 ```
