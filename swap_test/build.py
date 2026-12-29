@@ -1,6 +1,6 @@
-"""Build the recording pages and the answer keys for both tests.
+"""Build the recording pages and the answer keys for the tests.
 
-You only need this after editing phrases.json, ayat.json, volunteer_ayat.json,
+You only need this after editing phrases.json, ayat.json, slips.json, volunteer_ayat.json,
 volunteer_text.json, recorder.js or one of the two templates:
     pip install quran-transcript==0.13.0
     python swap_test/build.py
@@ -18,6 +18,7 @@ from quran_transcript import Aya, MoshafAttributes, quran_phonetizer
 
 SWAP = Path(__file__).parent
 FAST = SWAP.parent / "fast_test"
+SLIP = SWAP.parent / "slip_test"
 CARRIER = ("أَقُولُ", "الآن")  # same frame for every word; has none of ض ظ ص س
 CARRIER_SOUNDS = ("ءَقُۥۥلُ", "لءَاان")
 NAMES = {"ض": "ض (daad)", "ظ": "ظ (zaa)", "ص": "ص (saad)", "س": "س (seen)"}
@@ -88,6 +89,17 @@ def fast_clips(items):
         yield {"name": f"{i['id']}_fast", "how": "Same ayah, still correct, but fast:", "text": i["text"]}
 
 
+def slip_clips(items):
+    """Slips of someone revising. The ayah is always shown unchanged, and the slip is only described."""
+    texts = {i["id"]: i["text"] for i in items}
+    for s in read(SLIP / "slips.json"):
+        text = texts[s["ayah"]]
+        if s["word"] >= len(text.split()):
+            raise ValueError(f"{s['id']}: the ayah has no word {s['word']}")
+        yield {"name": f"{s['id']}_{s['kind'].replace(' ', '_')}", "how": "At the speed you revise at. " + s["how"],
+               "text": text, "green": s["word"]}
+
+
 def fill(template, **page):
     """Put the shared recorder and the page's data into a template. None of it may close the script early."""
     data = json.dumps(page, ensure_ascii=False, indent=1).replace("</", "<\\/")
@@ -122,6 +134,7 @@ if __name__ == "__main__":
     fast = [ayah(p) for p in read(FAST / "ayat.json")]
     write(FAST / "items.json", fast)
     write_page(FAST, zip="fast_test_recordings.zip", clips=list(fast_clips(fast)))
+    write_page(SLIP, zip="slip_test_recordings.zip", clips=list(slip_clips(fast)))
     new = [ayah(p) for p in read(FAST / "volunteer_ayat.json")["ayat"]]
     write(FAST / "volunteer_items.json", new)
     write_volunteer_page(fast + new)
