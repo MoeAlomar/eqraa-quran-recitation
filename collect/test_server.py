@@ -48,7 +48,7 @@ class Receiver(unittest.TestCase):
         return sorted(p.name for p in (Path(self.dir.name) / "recordings").iterdir())
 
     def test_a_good_recording_is_kept_exactly(self):
-        data = self.zip()
+        data = self.zip(age="18-39")
         self.assertEqual(self.send(data), 201)
         self.assertEqual((Path(self.dir.name) / "recordings/ABCDEFGH.zip").read_bytes(), data)
         self.assertEqual(self.stored(), ["ABCDEFGH.zip"])
@@ -67,7 +67,7 @@ class Receiver(unittest.TestCase):
             "nobody agreed": self.zip(agreed=False), "agreed is a word": self.zip(agreed="yes"),
             "set is a list": self.zip(set=["3"]), "no code": self.zip(code=None),
             "long microphone name": self.zip(microphone_other="x" * 61),
-            "extra field": self.zip(phone="1"), "no name": self.zip(name=" "), "long name": self.zip(name="x" * 41),
+            "extra field": self.zip(phone="1"), "unknown age": self.zip(age="12"), "age is a list": self.zip(age=["18-39"]), "no name": self.zip(name=" "), "long name": self.zip(name="x" * 41),
             "bad person": self.zip(person="x"),
         }
         for why, data in bad.items():

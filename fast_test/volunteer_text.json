@@ -1,5 +1,5 @@
 {
- "version": "7",
+ "version": "8",
  "arabic_checked": true,
  "contact": "",
  "title": {"en": "Lend your recitation", "ar": "ساعدنا بتلاوتك"},
@@ -37,6 +37,8 @@
            "ar": "اختر مكانًا هادئًا. وإذا كان في سماعتك أو حاسوبك عزل للضوضاء في الميكروفون، فأوقفه أولًا."},
  "sex": {"en": "Whose voice is it? (optional)", "ar": "صوت من؟ (اختياري)",
          "choices": {"man": {"en": "Male", "ar": "ذكر"}, "woman": {"en": "Female", "ar": "أنثى"}}},
+ "age": {"en": "Age (optional)", "ar": "العمر (اختياري)",
+         "choices": {"18-39": {"en": "18 to 39", "ar": "18 إلى 39"}, "40-59": {"en": "40 to 59", "ar": "40 إلى 59"}, "60+": {"en": "60 or over", "ar": "60 فأكثر"}}},
  "start": {"en": "Start reciting", "ar": "ابدأ التلاوة"},
  "missing": {"en": "To start, write a name or nickname, choose your microphone and tick the box above.",
              "ar": "لتبدأ، اكتب اسمك أو لقبك، واختر الميكروفون، وضع علامة الموافقة أعلاه."},

@@ -76,6 +76,7 @@ assert.equal(await ready(), false);                       // a name or nickname 
 await page.fill("#name", "Test name");
 assert.equal(await ready(), true);
 await page.check("input[value=woman]", { force: true });
+await page.check("input[value='18-39']", { force: true });
 await page.click("#go");
 await shot("2-recite-ar");
 const clips = await page.evaluate(() => clips);
@@ -97,7 +98,7 @@ assert.equal(clips.length, 8);
 assert.deepEqual(Object.keys(all.files), ["consent.json", ...clips.map(c => `${c.name}.wav`)]);
 const plan = JSON.parse(fs.readFileSync(new URL("../fast_test/volunteer_ayat.json", import.meta.url)));
 assert.deepEqual([...new Set(clips.map(c => c.id))].sort(), [...plan.shared, ...plan.sets[3]].sort());
-assert.deepEqual(Object.keys(all.consent), ["code", "person", "name", "set", "date", "consent_text_version", "language", "agreed", "microphone", "microphone_settings", "sex"]);
+assert.deepEqual(Object.keys(all.consent), ["code", "person", "name", "set", "date", "consent_text_version", "language", "agreed", "microphone", "microphone_settings", "sex", "age"]);
 assert.deepEqual([all.consent.set, all.consent.agreed, all.consent.sex, all.consent.microphone], ["3", true, "woman", "wired headset"]);
 assert.match(all.consent.date, /^\d{4}-\d\d-\d\d$/);
 assert.equal(all.consent.microphone_settings.length, 1);  // the same for every clip, and no device name
