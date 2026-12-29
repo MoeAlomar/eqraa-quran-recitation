@@ -133,7 +133,8 @@ class WholeRun(unittest.TestCase):
             used = "بصسضظ"
             for i in range(72):
                 job = "train" if i < 60 else "dev" if i < 66 else "qdat"
-                said = [used[k] for k in rng.integers(len(used), size=4)]
+                # Training clips are longer than the others, so the position table grows while training.
+                said = [used[k] for k in rng.integers(len(used), size=rng.integers(4, 9) if i < 60 else 4)]
                 t = np.arange(3200) / 16000
                 tones = [np.concatenate([np.sin(2 * np.pi * (300 + 700 * used.index(s)) * t) * .3,
                                          np.zeros(1600)]) for s in said]

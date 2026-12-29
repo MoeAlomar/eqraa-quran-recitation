@@ -55,3 +55,17 @@ No ayah from our tests, nor 5:109, is trained on from any voice.
 - Professional reciters say ض and ظ correctly. This data can't teach the model how a wrong ض sounds. That needs recordings checked by someone qualified.
 - 1.3x is a computer's speed-up, not a person reciting fast.
 - The trained model stays under Muaalem's licence, QML.
+
+## First run (2026-12-29): no gain on real recordings
+
+2,850 training clips (7.1 hours, 19 reciters), 1,500 steps, 10.7 minutes on an RTX 4070 Super. "Unsure" sounds with way 2:
+
+| Recordings | Untouched | Trained |
+|---|---|---|
+| One ordinary reciter, normal speed | 21 of 432 | 22 of 432 |
+| The same reciter, fast | 21 of 432 | 22 of 432 |
+| Learners (qdat) | 194 of 3,268 | 188 of 3,268 |
+| Dev reciters, normal speed | 2 of 2,739 | 3 of 2,739 |
+| Dev reciters, 1.3x by computer | 438 of 2,739 | 193 of 2,739 |
+
+Swapped letters caught in our test: 11 of 20 with both. So the model learned the computer's speed-up, and that did not carry over to a person reciting fast. We keep the untouched model. More of the same data is unlikely to help; ordinary voices with checked labels are the next thing to try.

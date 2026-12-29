@@ -15,6 +15,7 @@ import csv
 import io
 import json
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -101,26 +102,34 @@ def main():
         soundfile.write(path, x, RATE, subtype="PCM_16")
         rows.append((job, f"wav/{name}.wav", reciter, speed, f"{len(x) / RATE:.2f}", "".join(sounds.split())))
 
+    def part(config, want, i):
+        """Clips from the i-th of up to 5 files, so they aren't all from the same suras."""
+        ds = load_dataset(DATA, config, split="train", streaming=True, revision=versions[DATA])
+        ds = ds.cast_column("audio", Audio(decode=False))
+        files = min(ds.num_shards, 5)
+        need = want // files + (i < want % files) if i < files else 0
+        got = []
+        if need:
+            for row in ds.shard(ds.num_shards, i * ds.num_shards // files).shuffle(seed=1, buffer_size=100):
+                if usable(row, blocked, args.longest):
+                    got.append((read_audio(row["audio"]), row["phonemes"]))
+                    if len(got) == need:
+                        break
+        return got
+
+    # Files are read 8 at a time (about 5x faster), but used in a fixed order.
+    pool, jobs = ThreadPoolExecutor(8), []
     for reciter, moshafs in sorted(by_reciter.items()):
         job = "dev" if reciter in dev else "train"
         total = args.dev_clips if job == "dev" else args.per_reciter
         for m, (config, speed) in enumerate(moshafs):
-            ds = load_dataset(DATA, config, split="train", streaming=True, revision=versions[DATA])
-            ds = ds.cast_column("audio", Audio(decode=False))
-            # A little from several files, so the clips aren't all from the same suras.
-            files = min(ds.num_shards, 5)
             want = total // len(moshafs) + (m < total % len(moshafs))
-            for i in range(files):
-                need = want // files + (i < want % files)
-                part = ds.shard(ds.num_shards, i * ds.num_shards // files).shuffle(seed=1, buffer_size=100)
-                for row in part:
-                    if need == 0:
-                        break
-                    if usable(row, blocked, args.longest):
-                        need -= 1
-                        add(job, f"{config}_{len(rows):05d}", reciter, speed,
-                            read_audio(row["audio"]), row["phonemes"])
-        print(f"reciter {reciter}: {job}, {len(rows)} clips so far", flush=True)
+            jobs += [(job, reciter, config, speed, pool.submit(part, config, want, i)) for i in range(5)]
+    for n, (job, reciter, config, speed, found) in enumerate(jobs, 1):
+        for x, sounds in found.result():
+            add(job, f"{config}_{len(rows):05d}", reciter, speed, x, sounds)
+        if n == len(jobs) or jobs[n][1] != reciter:
+            print(f"reciter {reciter}: {job}, {len(rows)} clips so far", flush=True)
 
     qdat = load_dataset(QDAT, split="train", revision=versions[QDAT]).cast_column("audio", Audio(decode=False))
     for i, row in enumerate(qdat):

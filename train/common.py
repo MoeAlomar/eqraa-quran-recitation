@@ -20,6 +20,7 @@ KEEP = ("config.json", "vocab.json", "processor_config.json", "tokenizer_config.
 
 def load_model(folder, device="cpu"):
     """The full-precision model. Every weight must match by name and shape, or it stops."""
+    import torch
     from quran_muaalem.modeling_fastconformer_cache_aware import (
         FastConformerCacheAwareMultilevelCTC as Model, FastConformerCacheAwareMultilevelCTCConfig as Config)
     from quran_muaalem.modeling_fastconformer_cache_aware.modeling_fastconformer_cache_aware_ctc import (
@@ -35,6 +36,11 @@ def load_model(folder, device="cpu"):
                 raise NotImplementedError("bypass_pre_encode")
             return inner(self, *args, **kwargs)
         Encoder.forward_internal, Encoder.accepts_bypass = forward_internal, True
+
+        # Training runs in 16-bit, and a long clip makes the model rebuild its table of positions.
+        # Keep the table 32-bit, or scoring (32-bit) fails afterwards.
+        ensure = Encoder._ensure_pos_enc_pe
+        Encoder._ensure_pos_enc_pe = lambda self, n, device, dtype: ensure(self, n, device, torch.float32)
 
     folder = Path(folder)
     model = Model(Config.from_dict(json.loads((folder / "config.json").read_text(encoding="utf-8"))))
