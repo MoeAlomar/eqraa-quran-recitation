@@ -12,6 +12,8 @@ Way 2: audio + ayah -> for each sound: does it fit better than the mistakes peop
 
 Open `fast_test/record.html` in Chrome or Edge. Recite each of the 20 ayat twice, correctly both times: once at normal speed, then fast. Play each clip back. Expect `fast_test_recordings.zip`.
 
+**Other volunteers** use `fast_test/record_others.html`. It has the same 40 clips, but first shows a consent text and asks which microphone they use. The text is in `consent_text.json`. After Moe has read the Arabic, set `arabic_checked` to `true` and run `swap_test/build.py`, which removes the draft warning.
+
 ## Step 2: get the model's scores
 
 Unzip the recordings into `recordings/fast`, get the model (the command is at the top of `run_hisnlabs.py`), then:
@@ -48,6 +50,14 @@ python fast_test/compare.py scores_hisnlabs
 ```
 
 It reports false alarms on the correct clips, and swaps caught on the [letter-swap clips](../swap_test/README.md). Read both together: a checker that never flags anything has no false alarms, and catches nothing.
+
+A word model such as TinyASR writes spelling, not sounds, so `compare.py` can't read it. To compare it with the others on exactly the same letters:
+
+```
+python fast_test/compare_letters.py scores_tinyasr/transcripts_fast.csv scores_hisnlabs/transcripts_fast.csv
+```
+
+Few errors on correct ayat isn't enough to choose a model: one that corrects mistakes by itself also scores well here. Read it together with the letter-swap test.
 
 ## Why it is built this way
 
