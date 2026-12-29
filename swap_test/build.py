@@ -1,6 +1,6 @@
 """Build the recording pages and the answer keys for the tests.
 
-You only need this after editing phrases.json, ayat.json, slips.json, volunteer_ayat.json,
+You only need this after editing phrases.json, ayat.json, slips.json, slips_2.json, volunteer_ayat.json,
 volunteer_text.json, recorder.js or one of the two templates:
     pip install quran-transcript==0.13.0
     python swap_test/build.py
@@ -89,10 +89,10 @@ def fast_clips(items):
         yield {"name": f"{i['id']}_fast", "how": "Same ayah, still correct, but fast:", "text": i["text"]}
 
 
-def slip_clips(items):
+def slip_clips(items, file):
     """Slips of someone revising. The ayah is always shown unchanged, and the slip is only described."""
     texts = {i["id"]: i["text"] for i in items}
-    for s in read(SLIP / "slips.json"):
+    for s in read(SLIP / file):
         text = texts[s["ayah"]]
         if s["word"] >= len(text.split()):
             raise ValueError(f"{s['id']}: the ayah has no word {s['word']}")
@@ -107,9 +107,9 @@ def fill(template, **page):
     return template.read_text(encoding="utf-8").replace("/*RECORDER*/", recorder).replace("/*PAGE*/{}", data)
 
 
-def write_page(folder, **page):
-    (folder / "record.html").write_text(fill(SWAP / "template.html", **page), encoding="utf-8")
-    print(f"{folder.name}: {len(page['clips'])} clips to record")
+def write_page(folder, name="record.html", **page):
+    (folder / name).write_text(fill(SWAP / "template.html", **page), encoding="utf-8")
+    print(f"{folder.name}/{name}: {len(page['clips'])} clips to record")
 
 
 def write_volunteer_page(items):
@@ -134,7 +134,8 @@ if __name__ == "__main__":
     fast = [ayah(p) for p in read(FAST / "ayat.json")]
     write(FAST / "items.json", fast)
     write_page(FAST, zip="fast_test_recordings.zip", clips=list(fast_clips(fast)))
-    write_page(SLIP, zip="slip_test_recordings.zip", clips=list(slip_clips(fast)))
+    write_page(SLIP, zip="slip_test_recordings.zip", clips=list(slip_clips(fast, "slips.json")))
+    write_page(SLIP, "record_2.html", zip="slip_test_2_recordings.zip", clips=list(slip_clips(fast, "slips_2.json")))
     new = [ayah(p) for p in read(FAST / "volunteer_ayat.json")["ayat"]]
     write(FAST / "volunteer_items.json", new)
     write_volunteer_page(fast + new)

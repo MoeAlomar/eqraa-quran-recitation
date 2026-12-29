@@ -1,0 +1,18 @@
+[
+ {"id": "t01", "ayah": "f05", "word": 3, "kind": "forgotten", "how": "Skip the green word:"},
+ {"id": "t02", "ayah": "f15", "word": 3, "kind": "forgotten", "how": "Skip the green word (a very short one):"},
+ {"id": "t03", "ayah": "f14", "word": 1, "kind": "forgotten", "how": "Skip the green word (a short one):"},
+ {"id": "t04", "ayah": "f07", "word": 2, "kind": "forgotten", "how": "Skip the green word, say the word after it twice as if you got stuck, then finish the ayah:"},
+ {"id": "t05", "ayah": "f08", "word": 1, "kind": "forgotten", "how": "Skip the green word, say the word after it twice as if you got stuck, then finish the ayah:"},
+ {"id": "t06", "ayah": "f02", "word": 8, "kind": "swapped", "how": "Instead of the green word, say النار:"},
+ {"id": "t07", "ayah": "f18", "word": 4, "kind": "swapped", "how": "Instead of the green word, say شرًّا:"},
+ {"id": "t08", "ayah": "f15", "word": 1, "kind": "similar", "how": "Instead of the green word, say جعلنا:"},
+ {"id": "t09", "ayah": "f06", "word": 3, "kind": "similar", "how": "Instead of the green word, say ذلكم:"},
+ {"id": "t10", "ayah": "f04", "word": 3, "kind": "similar", "how": "Instead of the green word, say ضرّك:"},
+ {"id": "t11", "ayah": "f20", "word": 4, "kind": "added", "how": "After the green word, add هو:"},
+ {"id": "t12", "ayah": "f17", "word": 1, "kind": "added", "how": "After the green word, add عند:"},
+ {"id": "t13", "ayah": "f06", "word": 3, "kind": "no mistake", "how": "No mistake here. Stop after the green word, go back two words, and finish the ayah from there:"},
+ {"id": "t14", "ayah": "f19", "word": 4, "kind": "no mistake", "how": "No mistake here. Stop in the middle of the green word, start that word again, then finish the ayah:"},
+ {"id": "t15", "ayah": "f16", "word": 4, "kind": "no mistake", "how": "A mistake that you correct. Skip the green word, say two more words, notice it, then recite the whole ayah correctly from the start:"},
+ {"id": "t16", "ayah": "f03", "word": 3, "kind": "no mistake", "how": "No mistake here. Start from the green word, and finish the ayah:"}
+]
