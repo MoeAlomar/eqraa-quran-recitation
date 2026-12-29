@@ -52,6 +52,20 @@ MARGIN and the LIKELY list are the app's.
    A hidden noon or meem is never judged by the checker.
 5. A warning is real if the experts marked any swap or a missing consonant there, whichever letter way 2 names.
 
+## Rule for the two methods together
+
+GOP alone (way 2) rarely calls a correct letter wrong, but it also catches few mistakes. `marks.py` tests one combined
+rule, with no variants and no other thresholds:
+
+- **red**: GOP says wrong
+- **yellow**: GOP says unsure, and transcribe-and-compare (way 1) says wrong for the same consonant
+- **nothing**: everything else
+
+It uses the clips, consonants and groups of mistakes above. The rule was written before its result was seen, but **the
+QuranMB results of each method alone were already known when it was chosen**, so this isn't a fully clean test. New
+voices have to confirm it. Words are counted by the spaces in the expected sounds, so words that tajweed joins count as
+one. A word is correct if all its judged consonants are: vowels and madd aren't checked.
+
 ## What the symbols can't carry over
 
 | Ours | Theirs | Effect |
@@ -79,4 +93,6 @@ python quranmb/against_expected.py references.csv muaalem.csv
 python quranmb/listen_or_guess.py references.csv labels_test.csv muaalem.csv tinyasr.csv
 python quranmb/match.py recordings/quranmb
 python quranmb/way2.py recordings/quranmb recordings/quranmb/muaalem
+python quranmb/marks.py recordings/quranmb recordings/quranmb/muaalem
+python quranmb/marks.py --correct scores_fastconformer_int8
 ```
