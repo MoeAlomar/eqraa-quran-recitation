@@ -1,0 +1,51 @@
+# Hands out the app's files and nothing else. No visitor log.
+{
+	admin off
+	auto_https off
+}
+:8080 {
+	header {
+		# Browsers allow several threads only on pages that send these two.
+		Cross-Origin-Opener-Policy same-origin
+		Cross-Origin-Embedder-Policy require-corp
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Frame-Options DENY
+		Permissions-Policy "microphone=(self), camera=(), geolocation=()"
+		Cache-Control no-cache
+		-Server
+	}
+	encode zstd gzip
+	@get method GET HEAD
+	handle @get {
+		handle_path /node_modules/@litertjs/* {
+			header Cache-Control "max-age=31536000, immutable"
+			root * /srv/litertjs
+			file_server
+		}
+		handle /model/* {
+			root * /srv
+			file_server
+		}
+		handle /fonts/* {
+			root * /srv
+			file_server
+		}
+		@shared path /engine.js /recorder.js
+		handle @shared {
+			root * /srv
+			file_server
+		}
+		@page path / /index.html /follow.js /ayat.json
+		handle @page {
+			root * /srv/app
+			file_server
+		}
+		handle {
+			respond 404
+		}
+	}
+	handle {
+		respond 405
+	}
+}
