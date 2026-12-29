@@ -25,8 +25,8 @@ KEEP_FREE = 2_000_000_000        # the server itself needs some room
 PER_HOUR = {"upload": 30, "delete": 20}   # for one internet address. Phones often share one, so not too low.
 SECONDS = (0.3, 60)              # shortest and longest clip
 CODE = re.compile(r"[A-HJ-NP-Z2-9]{8}")
-FIELDS = {"code", "set", "date", "consent_text_version", "language", "agreed", "microphone", "microphone_settings",
-          "sex"}
+FIELDS = {"code", "set", "date", "consent_text_version", "language", "agreed", "microphone", "microphone_other",
+          "microphone_settings", "sex"}
 
 TEXT = json.loads((FAST / "volunteer_text.json").read_text(encoding="utf-8"))
 PLAN = json.loads((FAST / "volunteer_ayat.json").read_text(encoding="utf-8"))
@@ -61,6 +61,8 @@ def check_consent(c):
         raise ValueError("consent.json is not from the page")
     if c.get("consent_text_version") != TEXT["version"] or str(c.get("set")) not in PLAN["sets"]:
         raise ValueError("The page is out of date. Open the link again.")
+    if not isinstance(c.get("microphone_other", ""), str) or len(c.get("microphone_other", "")) > 60:
+        raise ValueError("The microphone's name is too long")
     if c.get("agreed") is not True:
         raise ValueError("Nobody agreed to the policy")
     return c["code"]

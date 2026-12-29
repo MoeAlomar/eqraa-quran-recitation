@@ -87,7 +87,8 @@ footer { display:flex; justify-content:space-between; gap:1rem; align-items:cent
 #code { font:600 2.6rem/1.2 Body; letter-spacing:.12em; color:var(--gold); direction:ltr; text-align:start; }
 html[dir=rtl] #code { text-align:end; }
 #remove { display:grid; justify-items:start; } #removeBox { display:grid; gap:.6rem; width:100%; }
-#removeCode { font:600 1.4rem Body; letter-spacing:.12em; text-transform:uppercase; padding:.5rem .8rem; border:1.5px solid #8d9cc4; border-radius:.6rem; width:100%; background:#fff; color:var(--deep); }
+.field { font:inherit; padding:.5rem .8rem; border:1.5px solid #8d9cc4; border-radius:.6rem; width:100%; background:#fff; color:var(--deep); }
+#removeCode { font:600 1.4rem Body; letter-spacing:.12em; text-transform:uppercase; }
 #credit { margin-top:1.2rem; }
 @media (max-height:42rem) { #rec { width:7rem; height:7rem; } #text { line-height:2; } }
 @media (prefers-reduced-motion:reduce) { #rec .voice { transition:none; } }
@@ -104,7 +105,10 @@ html[dir=rtl] #code { text-align:end; }
   <form id="consent">
     <div class="open"><h1 data-t="title"></h1><p data-t="intro"></p></div>
     <section><h2 data-t="before"></h2><ul id="points"></ul></section>
-    <fieldset id="microphone"></fieldset>
+    <div class="open">
+      <fieldset id="microphone"></fieldset>
+      <div id="otherBox" hidden><label for="other" data-t="microphone_other"></label><input id="other" class="field" maxlength="60" autocomplete="off"></div>
+    </div>
     <p data-t="noise"></p>
     <fieldset id="sex"></fieldset>
     <div>
@@ -117,7 +121,7 @@ html[dir=rtl] #code { text-align:end; }
     <button type="button" id="removeOpen" class="link small" data-t="delete_open" aria-expanded="false"></button>
     <div id="removeBox" hidden>
       <label for="removeCode" data-t="delete_label"></label>
-      <input id="removeCode" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12">
+      <input id="removeCode" class="field" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12">
       <button id="removeGo" class="main" data-t="delete"></button>
       <p id="removed" role="status"></p>
     </div>
@@ -307,11 +311,15 @@ const PAGE = {
      "en": "Separate microphone",
      "ar": "ميكروفون مستقل"
     },
-    "not sure": {
-     "en": "Not sure",
-     "ar": "لا أعرف"
+    "other": {
+     "en": "Other",
+     "ar": "أخرى"
     }
    }
+  },
+  "microphone_other": {
+   "en": "Write which microphone",
+   "ar": "اكتب نوع الميكروفون"
   },
   "noise": {
    "en": "Choose a quiet place. If your headset or computer has noise cancelling for the microphone, turn it off first.",
@@ -713,6 +721,7 @@ function setLanguage(l) {
 
 // ---- 1. consent
 function mayStart() {              // no recording without the tick
+  $("otherBox").hidden = chosen("microphone") !== "other";
   const ok = chosen("microphone") && $("agree").checked;
   $("go").disabled = !ok;
   $("missing").textContent = ok ? "" : t("missing");
@@ -737,6 +746,7 @@ $("consent").onsubmit = e => {
   const set = pickSet();
   consent = {code, set, date: new Date().toLocaleDateString("en-CA"), consent_text_version: T.version, language: lang,
     agreed: true, microphone: chosen("microphone"), microphone_settings: []};
+  if (consent.microphone === "other") consent.microphone_other = $("other").value.trim();
   if (chosen("sex")) consent.sex = chosen("sex");
   clips = shuffle([...PAGE.shared, ...PAGE.sets[set]]).flatMap(id => ["normal", "fast"].map(speed => ({name: `${id}_${speed}`, id, speed})));
   $("beads").replaceChildren(...clips.filter((_, i) => i % 2 === 0).map(() => { const li = document.createElement("li"); li.append(rosette()); return li; }));

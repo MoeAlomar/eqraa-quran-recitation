@@ -106,9 +106,12 @@ assert.ok(wav.length > 32000);
 // 2. Someone in English stops after two clips.
 await open();
 await page.click("#language");
+assert.equal(await page.isVisible("#other"), false);
 await page.check("#agree");
 assert.equal(await ready(), false);                       // the microphone question needs an answer too
-await page.check("input[value=phone]", { force: true });
+await page.check("input[name=microphone][value=other]", { force: true });
+assert.equal(await ready(), true);                        // writing which one is optional
+await page.fill("#other", "Car microphone");
 await page.uncheck("#agree");
 assert.equal(await ready(), false);                       // taking the tick away stops it again
 await page.check("#agree");
@@ -120,6 +123,7 @@ const some = await finished();
 await shot("7-send-en");
 assert.equal(Object.keys(some.files).length, 3);
 assert.ok(some.consent.set in plan.sets);
+assert.deepEqual([some.consent.microphone, some.consent.microphone_other], ["other", "Car microphone"]);
 
 // 3. Every ayah fits a small phone.
 await page.setViewportSize({ width: 360, height: 640 });
