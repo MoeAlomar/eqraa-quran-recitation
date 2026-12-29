@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recitation test recorder</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f7f5; --fg:#1d2421; --dim:#5b6660; --line:#ccd3ce; --go:#0b6b50; --rec:#b3261e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151a18; --fg:#e8ece9; --dim:#a0aca5; --line:#3a4540; --go:#5cc7a3; --rec:#ff8a80; } }
+  body { margin:0; background:var(--bg); color:var(--fg); font:17px/1.5 system-ui, sans-serif; }
+  main { max-width:40rem; margin:0 auto; padding:1.5rem 1rem; }
+  .dim { color:var(--dim); font-size:.95rem; }
+  #text { font:2.4rem/2 "Amiri Quran","Traditional Arabic","Noto Naskh Arabic",serif; text-align:center; margin:1rem 0; }
+  #text .t { color:var(--go); }
+  #how { font-size:1.2rem; min-height:3.6rem; }
+  .row { display:flex; flex-wrap:wrap; gap:.6rem; margin:1rem 0; }
+  button { font:inherit; padding:.6rem 1.1rem; border:1px solid var(--line); border-radius:.5rem; background:transparent; color:inherit; cursor:pointer; }
+  button:disabled { opacity:.4; cursor:default; }
+  #rec { border-color:var(--go); color:var(--go); font-weight:600; }
+  #rec.on { border-color:var(--rec); color:var(--rec); }
+  audio { width:100%; }
+  #note { min-height:1.5rem; }
+  .bad { color:var(--rec); }
+  #consent p { margin:.9rem 0; }
+  #consent [lang=ar] { display:block; font-size:1.15rem; }
+  #consent label { display:block; margin:.7rem 0; }
+  #consent label [lang=ar] { display:inline; }
+</style>
+</head>
+<body>
+<main>
+  <section id="consent" hidden></section>
+  <div id="recorder">
+  <p class="dim">Your voice stays on this computer. This page sends nothing anywhere.</p>
+  <p id="speaker" hidden></p>
+  <p id="count" aria-live="polite"></p>
+  <p id="how"></p>
+  <div id="text" lang="ar" dir="rtl"></div>
+  <div class="row">
+    <button id="rec">Record</button>
+    <button id="back">Back</button>
+    <button id="next">Next</button>
+    <button id="save">Save all as zip</button>
+  </div>
+  <audio id="play" controls></audio>
+  <p id="note" role="status"></p>
+  <p class="dim">Play each clip back before you move on. If you didn't clearly say the sound it asks for, record it again. Unsaved clips are lost if you close the page.</p>
+  </div>
+  <p class="dim">Quran text: <a href="https://tanzil.net">Tanzil Project</a>, Uthmani 1.1, CC BY 3.0, unchanged.</p>
+</main>
+<script>
+const PAGE = {
+ "zip": "fast_test_recordings.zip",
+ "consent": {
+  "version": "1",
+  "arabic_checked": false,
+  "points": [
+   {
+    "en": "Taking part is optional. You can stop at any time.",
+    "ar": "المشاركة اختيارية، ويمكنك التوقف في أي وقت."
+   },
+   {
+    "en": "Your recording will be used to test and tune a tool that checks Quran recitation.",
+    "ar": "سيُستخدم تسجيلك لاختبار أداة تتحقق من تلاوة القرآن وضبطها."
+   },
+   {
+    "en": "The recording stays on your device until you send the file to Moe yourself.",
+    "ar": "يبقى التسجيل على جهازك إلى أن ترسل الملف بنفسك إلى Moe."
+   },
+   {
+    "en": "Your recording will not be published.",
+    "ar": "لن يُنشر تسجيلك."
+   },
+   {
+    "en": "You can ask Moe to delete it at any time. Give the speaker code shown on this page.",
+    "ar": "يمكنك أن تطلب من Moe حذف التسجيل في أي وقت. اذكر رمز المشارك الظاهر في هذه الصفحة."
+   },
+   {
+    "en": "This is not a judgement of your recitation. We are testing the tool, not you.",
+    "ar": "هذا ليس حكمًا على تلاوتك. نحن نختبر الأداة ولا نختبرك."
+   },
+   {
+    "en": "We don't ask for your name. Please don't say it in the recordings.",
+    "ar": "لا نطلب اسمك، فلا تذكره في التسجيلات."
+   }
+  ],
+  "agree": {
+   "en": "I have read this and I agree.",
+   "ar": "قرأت ما سبق وأوافق عليه."
+  },
+  "adult": {
+   "en": "I am 18 or older.",
+   "ar": "عمري 18 سنة أو أكثر."
+  },
+  "sex": {
+   "en": "Optional",
+   "ar": "اختياري",
+   "man": {
+    "en": "Man",
+    "ar": "رجل"
+   },
+   "woman": {
+    "en": "Woman",
+    "ar": "امرأة"
+   },
+   "": {
+    "en": "Prefer not to say",
+    "ar": "أفضّل عدم الإجابة"
+   }
+  },
+  "noise": {
+   "en": "Before you start, turn off noise cancelling and voice enhancement for your microphone. Look in your headset's app, and in your computer's sound settings under the microphone.",
+   "ar": "قبل أن تبدأ، أوقف عزل الضوضاء وتحسين الصوت في الميكروفون. ستجدهما في تطبيق السماعة، وفي إعدادات الصوت في جهازك عند الميكروفون."
+  },
+  "microphone": {
+   "en": "Which microphone are you using?",
+   "ar": "ما الميكروفون الذي تستخدمه؟",
+   "choices": {
+    "laptop": {
+     "en": "Laptop",
+     "ar": "الحاسوب المحمول"
+    },
+    "phone": {
+     "en": "Phone",
+     "ar": "الجوال"
+    },
+    "wired headset": {
+     "en": "Wired headset",
+     "ar": "سماعة سلكية"
+    },
+    "bluetooth headset": {
+     "en": "Bluetooth headset",
+     "ar": "سماعة بلوتوث"
+    },
+    "separate microphone": {
+     "en": "Separate microphone",
+     "ar": "ميكروفون مستقل"
+    },
+    "not sure": {
+     "en": "Not sure",
+     "ar": "لست متأكدًا"
+    }
+   }
+  },
+  "start": {
+   "en": "Start",
+   "ar": "ابدأ"
+  }
+ },
+ "clips": [
+  {
+   "name": "f01_normal",
+   "how": "اقرأ هذه الآية بسرعتك المعتادة / Recite this ayah at your usual speed:",
+   "text": "إِذْ نَادَىٰهُ رَبُّهُۥ بِٱلْوَادِ ٱلْمُقَدَّسِ طُوًى"
+  },
+  {
+   "name": "f01_fast",
+   "how": "الآية نفسها، ولكن بسرعة / Same ayah, but fast:",
+   "text": "إِذْ نَادَىٰهُ رَبُّهُۥ بِٱلْوَادِ ٱلْمُقَدَّسِ طُوًى"
+  },
+  {
+   "name": "f02_normal",
+   "how": "اقرأ هذه الآية بسرعتك المعتادة / Recite this ayah at your usual speed:",
+   "text": "وَأَمَّا مَنْ خَافَ مَقَامَ رَبِّهِۦ وَنَهَى ٱلنَّفْسَ عَنِ ٱلْهَوَىٰ"
+  },
+  {
+   "name": "f02_fast",
+   "how": "الآية نفسها، ولكن بسرعة / Same ayah, but fast:",
+   "text": "وَأَمَّا مَنْ خَافَ مَقَامَ رَبِّهِۦ وَنَهَى ٱلنَّفْسَ عَنِ ٱلْهَوَىٰ"
+  },
+  {
+   "name": "f03_normal",
+   "how": "اقرأ هذه الآية بسرعتك المعتادة / Recite this ayah at your usual speed:",
+   "text": "لِكُلِّ ٱمْرِئٍۢ مِّنْهُمْ يَوْمَئِذٍۢ شَأْنٌۭ يُغْنِيهِ"
+  },
+  {
+   "name": "f03_fast",
+   "how": "الآية نفسها، ولكن بسرعة / Same ayah, but fast:",
+   "text": "لِكُلِّ ٱمْرِئٍۢ مِّنْهُمْ يَوْمَئِذٍۢ شَأْنٌۭ يُغْنِيهِ"
+  },
+  {
+   "name": "f04_normal",
+   "how": "اقرأ هذه الآية بسرعتك المعتادة / Recite this ayah at your usual speed:",
+   "text": "يَـٰٓأَيُّهَا ٱلْإِنسَـٰنُ مَا غَرَّكَ بِرَبِّكَ ٱلْكَرِيمِ"
+  },
+  {
+   "name": "f04_fast",
+   "how": "الآية نفسها، ولكن بسرعة / Same ayah, but fast:",
+   "text": "يَـٰٓأَيُّهَا ٱلْإِنسَـٰنُ مَا غَرَّكَ بِرَبِّكَ ٱلْكَرِيمِ"
+  },
+  {
+   "name": "f05_normal",
+   "how": "اقرأ هذه الآية بسرعتك المعتادة / Recite this ayah at your usual speed:",
+   "text": "إِذَا تُتْلَىٰ عَلَيْهِ ءَايَـٰتُنَا قَالَ أَسَـٰطِيرُ ٱلْأَوَّلِينَ"
+  },
+  {
+   "name": "f05_fast",
+   "how": "الآية نفسها، ولكن بسرعة / Same ayah, but fast:",
+   "text": "إِذَا تُتْلَىٰ عَلَيْهِ ءَايَـٰتُنَا قَالَ أَسَـٰطِيرُ ٱلْأَوَّلِينَ"
+  },
+  {
+   "name": "f06_normal",
+   "how": "اقرأ هذه الآية بسرعتك المعتادة / Recite this ayah at your usual speed:",
+   "text": "خِتَـٰمُهُۥ مِسْكٌۭ وَفِى ذَٰلِكَ فَلْيَتَنَافَسِ ٱلْمُتَنَـٰفِسُونَ"
+  },
+  {
+   "name": "f06_fast",
+   "how": "الآية نفسها، ولكن بسرعة / Same ayah, but fast:",
+   "text": "خِتَـٰمُهُۥ مِسْكٌۭ وَفِى ذَٰلِكَ فَلْيَتَنَافَسِ ٱلْمُتَنَـٰفِسُونَ"
+  },
+  {
+   "name": "f07_normal",
+   "how": "اقرأ هذه الآية بسرعتك المعتادة / Recite this ayah at your usual speed:",
+   "text": "يَـٰٓأَيُّهَا ٱلْإِنسَـٰنُ إِنَّكَ كَادِحٌ إِلَىٰ رَبِّكَ كَدْحًۭا فَمُلَـٰقِيهِ"
+  },
+  {
+   "name": "f07_fast",
+   "how": "الآية نفسها، ولكن بسرعة / Same ayah, but fast:",
+   "text": "يَـٰٓأَيُّهَا ٱلْإِنسَـٰنُ إِنَّكَ كَادِحٌ إِلَىٰ رَبِّكَ كَدْحًۭا فَمُلَـٰقِيهِ"
+  },
+  {
+   "name": "f08_normal",
+   "how": "اقرأ هذه الآية بسرعتك المعتادة / Recite this ayah at your usual speed:",
+   "text": "وَأَمَّا مَنْ أُوتِىَ كِتَـٰبَهُۥ وَرَآءَ ظَهْرِهِۦ"
+  },
+  {
+   "name": "f08_fast",
+   "how": "الآية نفسها، ولكن بسرعة / Same ayah, but fast:",
+   "text": "وَأَمَّا مَنْ أُوتِىَ كِتَـٰبَهُۥ وَرَآءَ ظَهْرِهِۦ"
+  },
+  {
+   "name": "f09_normal",
+   "how": "اقرأ هذه الآية بسرعتك المعتادة / Recite this ayah at your usual speed:",
+   "text": "فَمَا لَهُۥ مِن قُوَّةٍۢ وَلَا نَاصِرٍۢ"
+  },
+  {
+   "name": "f09_fast",
+   "how": "الآية نفسها، ولكن بسرعة / Same ayah, but fast:",
+   "text": "فَمَا لَهُۥ مِن قُوَّةٍۢ وَلَا نَاصِرٍۢ"
+  },
+  {
+   "name": "f10_normal",
+   "how": "اقرأ هذه الآية بسرعتك المعتادة / Recite this ayah at your usual speed:",
+   "text": "إِلَّا مَا شَآءَ ٱللَّهُ إِنَّهُۥ يَعْلَمُ ٱلْجَهْرَ وَمَا يَخْفَىٰ"
+  },
+  {
+   "name": "f10_fast",
+   "how": "الآية نفسها، ولكن بسرعة / Same ayah, but fast:",
+   "text": "إِلَّا مَا شَآءَ ٱللَّهُ إِنَّهُۥ يَعْلَمُ ٱلْجَهْرَ وَمَا يَخْفَىٰ"
+  },
+  {
+   "name": "f11_normal",
+   "how": "اقرأ هذه الآية بسرعتك المعتادة / Recite this ayah at your usual speed:",
+   "text": "لَّيْسَ لَهُمْ طَعَامٌ إِلَّا مِن ضَرِيعٍۢ"
+  },
+  {
+   "name": "f11_fast",
+   "how": "الآية نفسها، ولكن بسرعة / Same ayah, but fast:",
+   "text": "لَّيْسَ لَهُمْ طَعَامٌ إِلَّا مِن ضَرِيعٍۢ"
+  },
+  {
+   "name": "f12_normal",
+   "how": "اقرأ هذه الآية بسرعتك المعتادة / Recite this ayah at your usual speed:",
+   "text": "هَلْ فِى ذَٰلِكَ قَسَمٌۭ لِّذِى حِجْرٍ"
+  },
+  {
+   "name": "f12_fast",
+   "how": "الآية نفسها، ولكن بسرعة / Same ayah, but fast:",
+   "text": "هَلْ فِى ذَٰلِكَ قَسَمٌۭ لِّذِى حِجْرٍ"
+  },
+  {
+   "name": "f13_normal",
+   "how": "اقرأ هذه الآية بسرعتك المعتادة / Recite this ayah at your usual speed:",
+   "text": "أَيَحْسَبُ أَن لَّن يَقْدِرَ عَلَيْهِ أَحَدٌۭ"
+  },
+  {
+   "name": "f13_fast",
+   "how": "الآية نفسها، ولكن بسرعة / Same ayah, but fast:",
+   "text": "أَيَحْسَبُ أَن لَّن يَقْدِرَ عَلَيْهِ أَحَدٌۭ"
+  },
+  {
+   "name": "f14_normal",
+   "how": "اقرأ هذه الآية بسرعتك المعتادة / Recite this ayah at your usual speed:",
+   "text": "ثُمَّ كَانَ مِنَ ٱلَّذِينَ ءَامَنُوا۟ وَتَوَاصَوْا۟ بِٱلصَّبْرِ وَتَوَاصَوْا۟ بِٱلْمَرْحَمَةِ"
+  },
+  {
+   "name": "f14_fast",
+   "how": "الآية نفسها، ولكن بسرعة / Same ayah, but fast:",
+   "text": "ثُمَّ كَانَ مِنَ ٱلَّذِينَ ءَامَنُوا۟ وَتَوَاصَوْا۟ بِٱلصَّبْرِ وَتَوَاصَوْا۟ بِٱلْمَرْحَمَةِ"
+  },
+  {
+   "name": "f15_normal",
+   "how": "اقرأ هذه الآية بسرعتك المعتادة / Recite this ayah at your usual speed:",
+   "text": "لَقَدْ خَلَقْنَا ٱلْإِنسَـٰنَ فِىٓ أَحْسَنِ تَقْوِيمٍۢ"
+  },
+  {
+   "name": "f15_fast",
+   "how": "الآية نفسها، ولكن بسرعة / Same ayah, but fast:",
+   "text": "لَقَدْ خَلَقْنَا ٱلْإِنسَـٰنَ فِىٓ أَحْسَنِ تَقْوِيمٍۢ"
+  },
+  {
+   "name": "f16_normal",
+   "how": "اقرأ هذه الآية بسرعتك المعتادة / Recite this ayah at your usual speed:",
+   "text": "تَنَزَّلُ ٱلْمَلَـٰٓئِكَةُ وَٱلرُّوحُ فِيهَا بِإِذْنِ رَبِّهِم مِّن كُلِّ أَمْرٍۢ"
+  },
+  {
+   "name": "f16_fast",
+   "how": "الآية نفسها، ولكن بسرعة / Same ayah, but fast:",
+   "text": "تَنَزَّلُ ٱلْمَلَـٰٓئِكَةُ وَٱلرُّوحُ فِيهَا بِإِذْنِ رَبِّهِم مِّن كُلِّ أَمْرٍۢ"
+  },
+  {
+   "name": "f17_normal",
+   "how": "اقرأ هذه الآية بسرعتك المعتادة / Recite this ayah at your usual speed:",
+   "text": "رَسُولٌۭ مِّنَ ٱللَّهِ يَتْلُوا۟ صُحُفًۭا مُّطَهَّرَةًۭ"
+  },
+  {
+   "name": "f17_fast",
+   "how": "الآية نفسها، ولكن بسرعة / Same ayah, but fast:",
+   "text": "رَسُولٌۭ مِّنَ ٱللَّهِ يَتْلُوا۟ صُحُفًۭا مُّطَهَّرَةًۭ"
+  },
+  {
+   "name": "f18_normal",
+   "how": "اقرأ هذه الآية بسرعتك المعتادة / Recite this ayah at your usual speed:",
+   "text": "فَمَن يَعْمَلْ مِثْقَالَ ذَرَّةٍ خَيْرًۭا يَرَهُۥ"
+  },
+  {
+   "name": "f18_fast",
+   "how": "الآية نفسها، ولكن بسرعة / Same ayah, but fast:",
+   "text": "فَمَن يَعْمَلْ مِثْقَالَ ذَرَّةٍ خَيْرًۭا يَرَهُۥ"
+  },
+  {
+   "name": "f19_normal",
+   "how": "اقرأ هذه الآية بسرعتك المعتادة / Recite this ayah at your usual speed:",
+   "text": "ٱلَّذِىٓ أَطْعَمَهُم مِّن جُوعٍۢ وَءَامَنَهُم مِّنْ خَوْفٍۭ"
+  },
+  {
+   "name": "f19_fast",
+   "how": "الآية نفسها، ولكن بسرعة / Same ayah, but fast:",
+   "text": "ٱلَّذِىٓ أَطْعَمَهُم مِّن جُوعٍۢ وَءَامَنَهُم مِّنْ خَوْفٍۭ"
+  },
+  {
+   "name": "f20_normal",
+   "how": "اقرأ هذه الآية بسرعتك المعتادة / Recite this ayah at your usual speed:",
+   "text": "فَسَبِّحْ بِحَمْدِ رَبِّكَ وَٱسْتَغْفِرْهُ إِنَّهُۥ كَانَ تَوَّابًۢا"
+  },
+  {
+   "name": "f20_fast",
+   "how": "الآية نفسها، ولكن بسرعة / Same ayah, but fast:",
+   "text": "فَسَبِّحْ بِحَمْدِ رَبِّكَ وَٱسْتَغْفِرْهُ إِنَّهُۥ كَانَ تَوَّابًۢا"
+  }
+ ]
+};
+const CLIPS = PAGE.clips;           // [{name, how, text, green}]
+const takes = new Map();            // clip name -> WAV bytes
+let at = 0, live = null, saved = true, busy = false;
+let consent = null;                 // what goes in consent.json, on the page for volunteers only
+const $ = id => document.getElementById(id);
+
+function show() {
+  const c = CLIPS[at];
+  $("count").textContent = `Clip ${at + 1} of ${CLIPS.length}. Recorded: ${takes.size}.`;
+  $("how").textContent = c.how;
+  $("text").replaceChildren(...c.text.split(" ").flatMap((w, n) => {
+    const s = document.createElement("span");
+    s.textContent = w;
+    if (n === c.green) s.className = "t";
+    return [s, " "];
+  }));
+  const wav = takes.get(c.name);
+  URL.revokeObjectURL($("play").src);
+  if (wav) $("play").src = URL.createObjectURL(new Blob([wav], {type:"audio/wav"}));
+  else { $("play").removeAttribute("src"); $("play").load(); }
+  buttons();
+}
+function buttons() {
+  $("rec").textContent = live ? "Stop" : takes.has(CLIPS[at].name) ? "Record again" : "Record";
+  $("rec").classList.toggle("on", !!live);
+  $("rec").disabled = busy;
+  $("back").disabled = !!live || busy || at === 0;
+  $("next").disabled = !!live || busy || at === CLIPS.length - 1;
+  $("save").disabled = !!live || busy || takes.size === 0;
+}
+function note(text, bad) { $("note").textContent = text; $("note").className = bad ? "bad" : ""; }
+
+// Raw samples, not MediaRecorder: its lossy compression could blur saad and seen.
+const WORKLET = `registerProcessor("tap", class extends AudioWorkletProcessor {
+  process(inputs) { if (inputs[0][0]) this.port.postMessage(inputs[0][0].slice()); return true; }
+});`;
+async function start() {
+  // Turn off the browser's clean-up filters, because they change the sound.
+  const stream = await navigator.mediaDevices.getUserMedia({audio:{
+    channelCount:1, echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
+  if (consent) {                    // what the browser really did. Never the device name: it can hold a person's name.
+    const {noiseSuppression, echoCancellation, autoGainControl, sampleRate} = stream.getAudioTracks()[0].getSettings();
+    const used = {noiseSuppression, echoCancellation, autoGainControl, sampleRate}, all = consent.microphone_settings;
+    if (!all.some(s => JSON.stringify(s) === JSON.stringify(used))) all.push(used);
+  }
+  const ctx = new AudioContext(), parts = [];
+  try {
+    // A data: address, because blob: addresses are refused when the page is a local file.
+    await ctx.audioWorklet.addModule("data:text/javascript," + encodeURIComponent(WORKLET));
+    const tap = new AudioWorkletNode(ctx, "tap");
+    tap.port.onmessage = e => parts.push(e.data);
+    ctx.createMediaStreamSource(stream).connect(tap).connect(ctx.destination);
+  } catch (e) { stream.getTracks().forEach(t => t.stop()); ctx.close(); throw e; }
+  live = {stream, ctx, parts};
+}
+async function stop() {
+  const {stream, ctx, parts} = live;
+  live = null;
+  await new Promise(r => setTimeout(r, 150));   // let the last sound arrive
+  stream.getTracks().forEach(t => t.stop());
+  const rate = ctx.sampleRate;
+  await ctx.close();
+  const n = parts.reduce((s, p) => s + p.length, 0);
+  if (n < rate * 0.3) throw new Error("That was too short. Please record it again.");
+  const raw = new Float32Array(n);
+  let o = 0; for (const p of parts) { raw.set(p, o); o += p.length; }
+  // Speech models expect 16,000 samples per second.
+  const off = new OfflineAudioContext(1, Math.ceil(n * 16000 / rate), 16000);
+  const buf = off.createBuffer(1, n, rate); buf.copyToChannel(raw, 0);
+  const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
+  const pcm = (await off.startRendering()).getChannelData(0);
+  let peak = 0; for (const x of pcm) peak = Math.max(peak, Math.abs(x));
+  if (peak < 0.02) throw new Error("Almost silent, so I didn't keep it. Check the microphone.");
+  takes.set(CLIPS[at].name, wav(pcm)); saved = false;
+  if (peak > 0.99) note("Too loud, so the sound is distorted. Move back a little and record again.", true);
+  else note("Recorded. Play it back to check.");
+}
+function wav(pcm) {
+  const b = new DataView(new ArrayBuffer(44 + pcm.length * 2));
+  const str = (p, s) => [...s].forEach((c, i) => b.setUint8(p + i, c.charCodeAt(0)));
+  str(0, "RIFF"); b.setUint32(4, 36 + pcm.length * 2, true); str(8, "WAVEfmt ");
+  b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
+  b.setUint32(24, 16000, true); b.setUint32(28, 32000, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true);
+  str(36, "data"); b.setUint32(40, pcm.length * 2, true);
+  pcm.forEach((x, i) => b.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x)) * 32767, true));
+  return new Uint8Array(b.buffer);
+}
+function crc32(bytes) {
+  let c = ~0;
+  for (const x of bytes) { c ^= x; for (let k = 0; k < 8; k++) c = c >>> 1 ^ (c & 1 ? 0xEDB88320 : 0); }
+  return ~c >>> 0;
+}
+function zip(files) {               // plain zip with no compression
+  const enc = new TextEncoder(), body = [], dir = [];
+  let pos = 0;
+  for (const [name, data] of files) {
+    const n = enc.encode(name), h = new DataView(new ArrayBuffer(26));
+    h.setUint16(0, 20, true); h.setUint16(8, 0x21, true);   // date field: 1 Jan 1980
+    h.setUint32(10, crc32(data), true); h.setUint32(14, data.length, true); h.setUint32(18, data.length, true);
+    h.setUint16(22, n.length, true);
+    const common = new Uint8Array(h.buffer), tail = new DataView(new ArrayBuffer(14));
+    tail.setUint32(10, pos, true);
+    body.push(new Uint8Array([80,75,3,4]), common, n, data);
+    dir.push(new Uint8Array([80,75,1,2,20,0]), common, new Uint8Array(tail.buffer), n);
+    pos += 30 + n.length + data.length;
+  }
+  const size = dir.reduce((s, p) => s + p.length, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, size, true); end.setUint32(16, pos, true);
+  return new Blob([...body, ...dir, end.buffer], {type:"application/zip"});
+}
+// Volunteers read and tick the consent text before they can record.
+function askConsent(t) {
+  const both = (tag, x) => {        // one element with the Arabic above the English
+    const e = document.createElement(tag), ar = document.createElement("span"), en = document.createElement("span");
+    ar.lang = "ar"; ar.dir = "rtl"; ar.textContent = x.ar; en.textContent = x.en;
+    e.append(ar, en);
+    return e;
+  };
+  const input = (type, x, value, name) => {
+    const label = both("label", x), i = document.createElement("input");
+    i.type = type; i.name = name || ""; i.value = value; i.checked = value === "";
+    label.prepend(i, " ");
+    label.lastChild.before(" / ");
+    return [label, i];
+  };
+  const [agreeRow, agree] = input("checkbox", t.agree, "yes"), [adultRow, adult] = input("checkbox", t.adult, "yes");
+  const sex = ["man", "woman", ""].map(v => input("radio", t.sex[v], v, "sex"));
+  const mics = Object.entries(t.microphone.choices).map(([v, x]) => input("radio", x, v, "microphone"));
+  const go = both("button", t.start), box = $("consent");
+  if (!t.arabic_checked) {
+    const draft = document.createElement("p");
+    draft.className = "bad"; draft.id = "draft";
+    draft.textContent = "Draft: Moe has not checked the Arabic text yet. Don't share this page.";
+    box.append(draft);
+  }
+  box.append(...t.points.map(p => both("p", p)), agreeRow, adultRow, both("p", t.sex), ...sex.map(s => s[0]),
+    both("p", t.noise), both("p", t.microphone), ...mics.map(m => m[0]), go);
+  agree.id = "agree"; adult.id = "adult"; go.id = "go"; go.disabled = true;
+  box.onchange = () => { go.disabled = !(agree.checked && adult.checked && mics.some(m => m[1].checked)); };
+  go.onclick = () => {
+    const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // 32, without the look-alikes I O 0 1
+    const code = [...crypto.getRandomValues(new Uint8Array(6))].map(x => letters[x % 32]).join("");
+    consent = {code, date: new Date().toLocaleDateString("en-CA"), consent_text_version: t.version, adult: true,
+      microphone: mics.find(m => m[1].checked)[1].value, microphone_settings: []};
+    const chosen = sex.find(s => s[1].checked)[1].value;
+    if (chosen) consent.sex = chosen;
+    $("speaker").textContent = `Speaker code / رمز المشارك: ${code}`;
+    $("speaker").hidden = false; $("recorder").hidden = false; box.hidden = true;
+  };
+  box.hidden = false; $("recorder").hidden = true;
+}
+$("rec").onclick = async () => {
+  busy = true; buttons(); note("");
+  try { if (live) await stop(); else { await start(); note("Recording…"); } }
+  catch (e) { note(e.name === "NotAllowedError" ? "The browser blocked the microphone. Allow it for this page and try again." : e.message, true); }
+  busy = false; live ? buttons() : show();
+};
+$("back").onclick = () => { at--; note(""); show(); };
+$("next").onclick = () => { at++; note(""); show(); };
+$("save").onclick = () => {
+  const files = [...takes].map(([n, d]) => [`${n}.wav`, d]);
+  if (consent) files.unshift(["consent.json", new TextEncoder().encode(JSON.stringify(consent, null, 1) + "\n")]);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(zip(files));
+  a.download = consent ? PAGE.zip.replace(".zip", `_${consent.code}.zip`) : PAGE.zip; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  saved = true;
+  note(`Saved ${takes.size} of ${CLIPS.length} clips to your Downloads folder.`);
+};
+addEventListener("beforeunload", e => { if (!saved) e.preventDefault(); });
+if (PAGE.consent) askConsent(PAGE.consent);
+show();
+</script>
+</body>
+</html>
