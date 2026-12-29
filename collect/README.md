@@ -44,7 +44,7 @@ instabox-port publish 8090
 ```
 
 To get the recordings: `bash ~/eqraa/collect/host.sh pack`, download `recordings.tar` from the machine's Files tab, then
-`python collect/fetch.py --tar recordings.tar` on the PC. The policy says that this server is outside Saudi Arabia: change that line if you move.
+`python collect/fetch.py --tar recordings.tar` on the PC.
 
 ## Rules we keep
 

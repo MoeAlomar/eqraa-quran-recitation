@@ -1,5 +1,5 @@
 {
- "version": "6",
+ "version": "7",
  "arabic_checked": true,
  "contact": "",
  "title": {"en": "Lend your recitation", "ar": "ساعدنا بتلاوتك"},
@@ -11,8 +11,8 @@
    "ar": "المشاركة اختيارية، ويمكنك التوقف في أي وقت."},
   {"en": "We use your recording to train and test the tool.",
    "ar": "نستخدم تسجيلك لتدريب الأداة واختبارها."},
-  {"en": "When you press Send, your recording is saved on the project's private server, which is outside Saudi Arabia. We won't publish your recording, but we may publish the tool that learned from it.",
-   "ar": "عندما تضغط «إرسال» يُحفظ تسجيلك في خادم خاص بالمشروع، وهو خارج السعودية. لن ننشر تسجيلك، وقد ننشر الأداة التي تعلّمت منه."},
+  {"en": "When you press Send, your recording is saved on the project's private server. We won't publish your recording, but we may publish the tool that learned from it.",
+   "ar": "عندما تضغط «إرسال» يُحفظ تسجيلك في خادم خاص بالمشروع. لن ننشر تسجيلك، وقد ننشر الأداة التي تعلّمت منه."},
   {"en": "We save the name or nickname you write, to keep your recordings together. We won't publish it. Please don't say it in the recording.",
    "ar": "نحفظ الاسم أو اللقب الذي تكتبه لنجمع تسجيلاتك معًا، ولن ننشره. فلا تذكره في التسجيل."},
   {"en": "With your recording we save your answers on this page, the date and the microphone's settings.",
