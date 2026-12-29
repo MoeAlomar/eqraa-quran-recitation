@@ -34,11 +34,11 @@ To update: `git pull`, then the last command of step 2 again.
 
 ## Rules we keep
 
-- Run `fetch.py` at least once a week. The page promises that a deletion reaches our copy within a week.
+- Run `fetch.py` at least once a week. After someone deletes a recording, the page says our copy goes within a week.
 - Copies of `recordings/volunteers` made anywhere else, such as backups, must follow deletions too.
 - Listen before using a clip. The server checks the format, not the recitation, and anyone can open the link.
 - No internet addresses are saved. The server keeps them only in memory, for an hour, to slow down spam.
-- Everything is deleted when the project ends, and by 31 December 2027 at the latest.
+- The policy says the project is charitable and never commercial. That covers any app that uses a model trained on these recordings.
 
 ## Test it on one computer
 
