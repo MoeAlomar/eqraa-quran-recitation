@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<!-- The browser itself refuses every request this page might make. data: and blob: never leave the device. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline'; font-src data:; media-src blob:; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1c2f66">
+<title>Eqraa | إقرأ</title>
+<!-- Fonts, all under the SIL Open Font License 1.1 (https://openfontlicense.org): Amiri Quran, Reem Kufi, Readex Pro.
+     The full notices are in fast_test/fonts/LICENSES.txt of the project. -->
+<style>
+/* The colours come from the Blue Quran: gold Kufic on indigo, with a silver rosette at the end of a verse. */
+@font-face { font-family:Quran; src:url("/*FONT quran*/"); }
+@font-face { font-family:Title; src:url("/*FONT title-latin*/"); }
+@font-face { font-family:Title; src:url("/*FONT title-arabic*/"); unicode-range:U+600-6FF; }
+@font-face { font-family:Body; font-weight:160 700; src:url("/*FONT body-latin*/"); }
+@font-face { font-family:Body; font-weight:160 700; src:url("/*FONT body-arabic*/"); unicode-range:U+600-6FF; }
+:root { --indigo:#1c2f66; --deep:#14234f; --gold:#ecc979; --silver:#b9c6e2; --paper:#f1f4fa; --red:#c5303a; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; min-height:100dvh; background:var(--paper); color:var(--deep); font:400 1.0625rem/1.7 Body, system-ui, sans-serif; }
+body.reciting { background:var(--indigo); color:var(--paper); }
+main { max-width:34rem; min-height:100dvh; margin:0 auto; display:flex; flex-direction:column;
+  padding:max(1rem, env(safe-area-inset-top)) 1.25rem max(1.25rem, env(safe-area-inset-bottom)); }
+h1, h2 { margin:0; text-wrap:balance; }
+h1 { font:600 2.5rem/1.35 Title, Body, sans-serif; }
+h2, legend { font:600 1.2rem/1.5 Body, sans-serif; }
+p { margin:0; }
+button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; min-height:2.9rem; padding:.5rem 1rem; border-radius:.6rem; }
+button:disabled { opacity:.35; cursor:default; }
+:focus-visible { outline:3px solid currentColor; outline-offset:3px; }
+.main { width:100%; background:var(--indigo); color:#fff; font-weight:600; min-height:3.5rem; }
+.reciting .main { background:var(--gold); color:var(--deep); }
+.link { text-decoration:underline; text-underline-offset:.3em; padding-inline:0; }
+.small { font-size:.9rem; opacity:.85; }
+.away { visibility:hidden; }
+#missing, #saved, #ready { margin-top:.6rem; }
+header { display:flex; justify-content:space-between; align-items:center; }
+header .name { font:600 1.4rem Title; }
+#draft { background:var(--red); color:#fff; padding:.5rem .8rem; border-radius:.4rem; font-size:.9rem; }
+
+/* 1. consent */
+#consent { display:grid; gap:1.9rem; padding-block:1.6rem 1rem; }
+#consent .open { display:grid; gap:.8rem; }
+#points { margin:.7rem 0 0; padding:0; list-style:none; display:grid; gap:.75rem; }
+#points li { padding-inline-start:1.9rem; position:relative; }
+#points svg { position:absolute; inset-inline-start:0; top:.4rem; width:1.05rem; height:1.05rem; fill:none; stroke:var(--indigo); stroke-width:9; }
+fieldset { border:0; margin:0; padding:0; min-width:0; }
+legend { padding:0 0 .6rem; }
+.choices { display:flex; flex-wrap:wrap; gap:.55rem; }
+.choices label { position:relative; }
+.choices input { position:absolute; inset:0; opacity:0; width:100%; height:100%; margin:0; cursor:pointer; }
+.choices span { display:block; padding:.5rem 1rem; border:1.5px solid #8d9cc4; border-radius:2rem; background:#fff; }
+.choices input:checked + span { background:var(--indigo); border-color:var(--indigo); color:#fff; }
+.choices input:focus-visible + span { outline:3px solid var(--indigo); outline-offset:3px; }
+.tick { display:flex; gap:.8rem; align-items:flex-start; padding:.45rem 0; cursor:pointer; }
+.tick input { flex:none; width:1.5rem; height:1.5rem; margin:.15rem 0 0; accent-color:var(--indigo); }
+#guardianBox { border-inline-start:4px solid var(--indigo); padding-inline-start:1rem; display:grid; gap:.4rem; }
+
+/* 2. reciting */
+#recite { flex:1; display:flex; flex-direction:column; padding-top:.9rem; }
+#beads { display:flex; justify-content:space-between; list-style:none; margin:0 0 .4rem; padding:0; }
+#beads svg { width:1.35rem; height:1.35rem; display:block; overflow:visible; fill:none; stroke:var(--silver); stroke-width:6; opacity:.6; }
+#beads .now svg { stroke:var(--gold); opacity:1; transform:scale(1.3); }
+#beads .half svg, #beads .full svg { stroke:var(--gold); opacity:1; }
+#beads .half svg { fill:url(#halfgold); } #beads .full svg { fill:var(--gold); }
+#ayah { flex:1; display:grid; place-content:center; text-align:center; padding:1rem 0; }
+#text { font:clamp(1.9rem, 8.6vw, 2.75rem)/2.25 Quran, serif; color:var(--gold); text-wrap:balance; }
+#speed { font-size:1.25rem; font-weight:600; text-align:center; }
+#place { text-align:center; }
+#controls { display:grid; justify-items:center; gap:.5rem; }
+#rec { position:relative; width:9rem; height:9rem; padding:0; border-radius:50%; }
+#rec svg { width:100%; height:100%; overflow:visible; display:block; }
+#rec .edge { fill:none; stroke:var(--gold); stroke-width:2.5; }
+#rec .voice { fill:var(--gold); opacity:.35; transform-origin:50px 50px; transform:scale(calc(.6 + .55 * var(--voice, 0))); transition:transform .08s linear; }
+#rec .dot { fill:var(--gold); }
+#rec .square { display:none; fill:#fff; }
+#rec.on .dot { fill:var(--red); } #rec.on .square { display:block; }
+#say { min-height:1.7em; text-align:center; }
+#say.bad { font-weight:600; color:#ffd0c9; }
+.pair { display:flex; gap:.6rem; width:100%; } .pair button { flex:1; border:1.5px solid var(--silver); }
+#after { display:grid; gap:.6rem; width:100%; }
+footer { display:flex; justify-content:space-between; gap:1rem; align-items:center; margin-top:.6rem; }
+
+/* 3. sending */
+#send { flex:1; display:grid; align-content:center; gap:1.5rem; }
+#code { font:600 2.6rem/1.2 Body; letter-spacing:.12em; color:var(--gold); direction:ltr; text-align:start; }
+html[dir=rtl] #code { text-align:end; }
+#credit { margin-top:1.2rem; }
+@media (max-height:42rem) { #rec { width:7rem; height:7rem; } #text { line-height:2; } }
+@media (prefers-reduced-motion:reduce) { #rec .voice { transition:none; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="halfgold" x1="0" y1="1" x2="0" y2="0"><stop offset=".5" stop-color="#ecc979"/><stop offset=".5" stop-color="#ecc979" stop-opacity="0"/></linearGradient>
+</defs></svg>
+<main>
+  <header><span class="name">إقرأ</span><button id="language" class="link"></button></header>
+  <p id="draft" lang="en" dir="ltr" hidden>Draft: Moe has not checked the Arabic text yet. Don't share this page.</p>
+
+  <form id="consent">
+    <div class="open"><h1 data-t="title"></h1><p data-t="intro"></p></div>
+    <section><h2 data-t="before"></h2><ul id="points"></ul></section>
+    <fieldset id="age"></fieldset>
+    <fieldset id="microphone"></fieldset>
+    <p data-t="noise"></p>
+    <fieldset id="sex"></fieldset>
+    <div>
+      <div id="guardianBox" hidden>
+        <p data-t="guardian_note"></p>
+        <label class="tick"><input type="checkbox" id="guardian"><span data-t="guardian"></span></label>
+      </div>
+      <label class="tick"><input type="checkbox" id="agree"><span id="agreeText"></span></label>
+    </div>
+    <div><button id="go" class="main" data-t="start"></button><p id="missing" class="small" role="status"></p></div>
+  </form>
+
+  <section id="recite" hidden>
+    <ol id="beads" aria-hidden="true"></ol>
+    <p id="place" class="small"></p>
+    <div id="ayah"><div id="text" lang="ar" dir="rtl"></div></div>
+    <p id="speed" aria-live="polite"></p>
+    <div id="controls">
+      <button id="rec"><svg viewBox="0 0 100 100" aria-hidden="true"><path class="edge"/><path class="voice"/><circle class="dot" cx="50" cy="50" r="25"/><rect class="square" x="41" y="41" width="18" height="18" rx="3"/></svg></button>
+      <p id="say" role="status"></p>
+      <div id="after" hidden>
+        <div class="pair"><button id="listen" data-t="listen"></button><button id="again" data-t="again"></button></div>
+        <button id="next" class="main" data-t="next"></button>
+      </div>
+    </div>
+    <footer><button id="back" class="link" data-t="back"></button><button id="early" class="link small" data-t="finish_early"></button></footer>
+  </section>
+
+  <section id="send" hidden>
+    <div><h1 data-t="done" tabindex="-1"></h1><p id="ready"></p></div>
+    <div><p data-t="code"></p><p id="code"></p></div>
+    <div><button id="share" class="main"></button><p id="saved" role="status"></p></div>
+    <button id="more" class="link" data-t="more"></button>
+  </section>
+
+  <p id="credit" class="small"><span data-t="private"></span> <span data-t="credit"></span></p>
+  <audio id="play" hidden></audio>
+</main>
+<script>
+/*RECORDER*/
+const PAGE = /*PAGE*/{};
+const T = PAGE.text, $ = id => document.getElementById(id);
+const takes = new Map();            // clip name -> WAV bytes
+let lang = "ar", consent = null, clips = [], at = 0, live = null, busy = false, saved = true, said = null, file = null;
+
+// The end-of-verse rosette: a circle with eight petals.
+const ROSETTE = (() => {
+  const point = (k, r) => [50 + r * Math.sin(k * Math.PI / 8), 50 - r * Math.cos(k * Math.PI / 8)].map(x => x.toFixed(2)).join(" ");
+  let d = `M${point(-1, 38)}`;
+  for (let k = 0; k < 16; k += 2) d += `Q${point(k, 58)} ${point(k + 1, 38)}`;
+  return d + "Z";
+})();
+document.querySelectorAll("#rec path").forEach(p => p.setAttribute("d", ROSETTE));
+function rosette() {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS(s.namespaceURI, "path");
+  s.setAttribute("viewBox", "0 0 100 100"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", ROSETTE); s.append(p);
+  return s;
+}
+
+// ---- words, in one language at a time
+const t = (key, values = {}) => Object.entries(values).reduce((s, [k, v]) => s.replace(`{${k}}`, v), T[key][lang]);
+function choices(id) {
+  const box = $(id), legend = document.createElement("legend"), row = document.createElement("div");
+  row.className = "choices";
+  row.append(...Object.keys(T[id].choices).map(v => {
+    const label = document.createElement("label"), i = document.createElement("input"), s = document.createElement("span");
+    i.type = "radio"; i.name = id; i.value = v; s.dataset.choice = v;
+    label.append(i, s);
+    return label;
+  }));
+  box.append(legend, row);
+}
+const chosen = id => document.querySelector(`input[name=${id}]:checked`)?.value;
+function setLanguage(l) {
+  lang = l;
+  Object.assign(document.documentElement, {lang, dir: lang === "ar" ? "rtl" : "ltr"});
+  $("language").textContent = lang === "ar" ? "English" : "العربية";
+  $("language").lang = lang === "ar" ? "en" : "ar";
+  document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
+  for (const id of ["age", "microphone", "sex"]) {
+    $(id).firstChild.textContent = T[id][lang];
+    $(id).querySelectorAll("span").forEach(s => s.textContent = T[id].choices[s.dataset.choice][lang]);
+  }
+  $("points").replaceChildren(...T.points.map(p => {
+    const li = document.createElement("li");
+    li.append(rosette(), p[lang]);
+    return li;
+  }));
+  askAge(); if (consent) { show(); showSend(); }
+}
+
+// ---- 1. consent
+function askAge() {
+  const young = chosen("age") === "under 18";
+  $("guardianBox").hidden = !young;
+  $("agreeText").textContent = t(young ? "agree_young" : "agree");
+  const ok = chosen("age") && chosen("microphone") && $("agree").checked && (!young || $("guardian").checked);
+  $("go").disabled = !ok;
+  $("missing").textContent = ok ? "" : t("missing");
+}
+function pickSet() {                // a link ending in #3 gives set 3. Otherwise it's by chance.
+  const wanted = location.hash.slice(1), all = Object.keys(PAGE.sets);
+  return all.includes(wanted) ? wanted : all[crypto.getRandomValues(new Uint32Array(1))[0] % all.length];
+}
+function shuffle(a) {               // so that nobody's first or last ayat are always the same ones
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+$("consent").onchange = e => {
+  if (e.target.name === "age") $("guardian").checked = $("agree").checked = false;   // the right person must tick
+  askAge();
+};
+$("consent").onsubmit = e => {
+  e.preventDefault();
+  if ($("go").disabled) return;
+  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // 32, without the look-alikes I O 0 1
+  const code = [...crypto.getRandomValues(new Uint8Array(6))].map(x => letters[x % 32]).join("");
+  const set = pickSet(), young = chosen("age") === "under 18";
+  consent = {code, set, date: new Date().toLocaleDateString("en-CA"), consent_text_version: T.version, language: lang,
+    age: chosen("age"), microphone: chosen("microphone"), microphone_settings: []};
+  if (young) consent.guardian_agreed = true;
+  if (chosen("sex")) consent.sex = chosen("sex");
+  clips = shuffle([...PAGE.shared, ...PAGE.sets[set]]).flatMap(id => ["normal", "fast"].map(speed => ({name: `${id}_${speed}`, id, speed})));
+  $("beads").replaceChildren(...clips.filter((_, i) => i % 2 === 0).map(() => { const li = document.createElement("li"); li.append(rosette()); return li; }));
+  go("recite"); show();
+  if (!navigator.mediaDevices?.getUserMedia) say("no_microphone", true);
+};
+function go(screen) {
+  for (const s of ["consent", "recite", "send"]) $(s).hidden = s !== screen;
+  document.body.classList.toggle("reciting", screen !== "consent");
+  $("credit").hidden = screen === "recite";     // leave the room to the ayah
+  scrollTo(0, 0);
+}
+
+// ---- 2. reciting
+function say(key, bad) { said = key ? {key, bad} : null; $("say").textContent = key ? t(key) : ""; $("say").classList.toggle("bad", !!bad); }
+function show() {
+  const c = clips[at], have = takes.has(c.name);
+  $("text").textContent = PAGE.ayat[c.id];
+  $("speed").textContent = t(c.speed);
+  $("place").textContent = t("place", {n: (at >> 1) + 1});
+  [...$("beads").children].forEach((b, i) => {
+    const n = ["normal", "fast"].filter((_, k) => takes.has(clips[i * 2 + k].name)).length;
+    b.className = `${["", "half", "full"][n]} ${i === at >> 1 ? "now" : ""}`;
+  });
+  $("rec").hidden = have && !live;
+  $("rec").classList.toggle("on", !!live);
+  $("rec").disabled = busy;
+  $("rec").setAttribute("aria-label", t(live ? "stop" : "record"));
+  $("after").hidden = !have || !!live;
+  $("back").disabled = at === 0; $("early").disabled = takes.size === 0;
+  for (const id of ["back", "early", "language"]) $(id).classList.toggle("away", !!live || busy);
+  if (said?.bad) say(said.key, true);
+  else say(busy ? "saving" : live ? "stop" : have ? "kept" : "record");
+}
+function hear(samples) {            // how loud it is now, from 0 to 1, to move the rosette
+  let sum = 0; for (const x of samples) sum += x * x;
+  const db = 10 * Math.log10(sum / samples.length + 1e-9);
+  $("rec").style.setProperty("--voice", Math.max(0, Math.min(1, (db + 55) / 45)).toFixed(2));
+}
+async function tap() {
+  if (busy) return;
+  busy = true; say(); $("play").pause(); show();
+  try {
+    if (live) {
+      const open = live; live = null;
+      const {bytes, peak} = await closeMic(open);
+      takes.set(clips[at].name, bytes); saved = false; file = null;
+      if (peak > 0.99) say("loud", true);
+    } else {
+      if (!navigator.mediaDevices?.getUserMedia) throw problem("no_microphone");
+      live = await openMic(hear);
+      // What the browser really did. Never the device name: it can hold a person's name.
+      const {noiseSuppression, echoCancellation, autoGainControl, sampleRate} = live.stream.getAudioTracks()[0].getSettings();
+      const used = {noiseSuppression, echoCancellation, autoGainControl, sampleRate}, all = consent.microphone_settings;
+      if (!all.some(s => JSON.stringify(s) === JSON.stringify(used))) all.push(used);
+    }
+  } catch (e) {
+    say(T[e.code]?.en ? e.code : e.name === "NotAllowedError" ? "blocked" : e.name === "NotFoundError" ? "silent" : "failed", true);
+  }
+  busy = false; $("rec").style.setProperty("--voice", 0); show();
+}
+$("rec").onclick = tap;
+$("again").onclick = () => { takes.delete(clips[at].name); file = null; tap(); };
+$("listen").onclick = () => {
+  URL.revokeObjectURL($("play").src);
+  $("play").src = URL.createObjectURL(new Blob([takes.get(clips[at].name)], {type: "audio/wav"}));
+  $("play").play();
+};
+function move(step) {
+  $("play").pause(); say();
+  if (at + step >= clips.length) return finish();
+  at += step; show();
+}
+$("next").onclick = () => move(1);
+$("back").onclick = () => move(-1);
+$("early").onclick = finish;
+
+// ---- 3. sending
+function finish() { $("play").pause(); go("send"); showSend(); document.querySelector("#send h1").focus(); }
+function makeFile() {
+  if (file) return file;
+  const inside = [["consent.json", new TextEncoder().encode(JSON.stringify(consent, null, 1) + "\n")],
+    ...clips.filter(c => takes.has(c.name)).map(c => [`${c.name}.wav`, takes.get(c.name)])];
+  return file = new File([zip(inside)], `eqraa_set${consent.set}_${consent.code}.zip`, {type: "application/zip"});
+}
+const canShare = () => { try { return matchMedia("(pointer:coarse)").matches && navigator.canShare({files: [makeFile()]}); } catch { return false; } };
+function showSend() {
+  if ($("send").hidden) return;
+  $("code").textContent = consent.code;
+  $("ready").textContent = takes.size < clips.length ? t("done_early", {k: takes.size}) : "";
+  $("share").textContent = t(canShare() ? "share" : "save");
+  $("saved").textContent = saved && !canShare() ? t("saved", {f: makeFile().name}) : "";
+}
+$("share").onclick = async () => {
+  const f = makeFile();
+  if (canShare()) {
+    try { await navigator.share({files: [f]}); saved = true; return; }
+    catch (e) { if (e.name === "AbortError") return; }       // they closed the list of apps
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(f); a.download = f.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  saved = true;
+  $("saved").textContent = t("saved", {f: f.name});
+};
+$("more").onclick = () => { go("recite"); const i = clips.findIndex(c => !takes.has(c.name)); at = i < 0 ? 0 : i; show(); };
+$("language").onclick = () => setLanguage(lang === "ar" ? "en" : "ar");
+addEventListener("beforeunload", e => { if (!saved) e.preventDefault(); });
+
+["age", "microphone", "sex"].forEach(choices);
+$("draft").hidden = T.arabic_checked;
+setLanguage("ar");
+</script>
+</body>
+</html>

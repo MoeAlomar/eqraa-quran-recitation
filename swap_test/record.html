@@ -21,18 +21,11 @@
   audio { width:100%; }
   #note { min-height:1.5rem; }
   .bad { color:var(--rec); }
-  #consent p { margin:.9rem 0; }
-  #consent [lang=ar] { display:block; font-size:1.15rem; }
-  #consent label { display:block; margin:.7rem 0; }
-  #consent label [lang=ar] { display:inline; }
 </style>
 </head>
 <body>
 <main>
-  <section id="consent" hidden></section>
-  <div id="recorder">
   <p class="dim">Your voice stays on this computer. This page sends nothing anywhere.</p>
-  <p id="speaker" hidden></p>
   <p id="count" aria-live="polite"></p>
   <p id="how"></p>
   <div id="text" lang="ar" dir="rtl"></div>
@@ -45,10 +38,82 @@
   <audio id="play" controls></audio>
   <p id="note" role="status"></p>
   <p class="dim">Play each clip back before you move on. If you didn't clearly say the sound it asks for, record it again. Unsaved clips are lost if you close the page.</p>
-  </div>
   <p class="dim">Quran text: <a href="https://tanzil.net">Tanzil Project</a>, Uthmani 1.1, CC BY 3.0, unchanged.</p>
 </main>
 <script>
+// The microphone, WAV and zip code shared by all recording pages. build.py copies it into each page.
+// Raw samples, not MediaRecorder: its lossy compression could blur saad and seen.
+const WORKLET = `registerProcessor("tap", class extends AudioWorkletProcessor {
+  process(inputs) { if (inputs[0][0]) this.port.postMessage(inputs[0][0].slice()); return true; }
+});`;
+async function openMic(hear) {      // hear(samples) is called for every small piece of sound
+  // Turn off the browser's clean-up filters, because they change the sound.
+  const stream = await navigator.mediaDevices.getUserMedia({audio:{
+    channelCount:1, echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
+  const ctx = new AudioContext(), parts = [];
+  try {
+    // A data: address, because blob: addresses are refused when the page is a local file.
+    await ctx.audioWorklet.addModule("data:text/javascript," + encodeURIComponent(WORKLET));
+    const tap = new AudioWorkletNode(ctx, "tap");
+    tap.port.onmessage = e => { parts.push(e.data); if (hear) hear(e.data); };
+    ctx.createMediaStreamSource(stream).connect(tap).connect(ctx.destination);
+    await ctx.resume();             // some phones start it paused
+  } catch (e) { stream.getTracks().forEach(t => t.stop()); ctx.close(); throw e; }
+  return {stream, ctx, parts};
+}
+function problem(code, text) { return Object.assign(new Error(text), {code}); }
+async function closeMic({stream, ctx, parts}) {
+  await new Promise(r => setTimeout(r, 150));   // let the last sound arrive
+  stream.getTracks().forEach(t => t.stop());
+  const rate = ctx.sampleRate;
+  await ctx.close();
+  const n = parts.reduce((s, p) => s + p.length, 0);
+  if (n < rate * 0.3) throw problem("short", "That was too short. Please record it again.");
+  const raw = new Float32Array(n);
+  let o = 0; for (const p of parts) { raw.set(p, o); o += p.length; }
+  // Speech models expect 16,000 samples per second.
+  const off = new OfflineAudioContext(1, Math.ceil(n * 16000 / rate), 16000);
+  const buf = off.createBuffer(1, n, rate); buf.copyToChannel(raw, 0);
+  const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
+  const pcm = (await off.startRendering()).getChannelData(0);
+  let peak = 0; for (const x of pcm) peak = Math.max(peak, Math.abs(x));
+  if (peak < 0.02) throw problem("silent", "Almost silent, so I didn't keep it. Check the microphone.");
+  return {bytes: wav(pcm), peak};
+}
+function wav(pcm) {
+  const b = new DataView(new ArrayBuffer(44 + pcm.length * 2));
+  const str = (p, s) => [...s].forEach((c, i) => b.setUint8(p + i, c.charCodeAt(0)));
+  str(0, "RIFF"); b.setUint32(4, 36 + pcm.length * 2, true); str(8, "WAVEfmt ");
+  b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
+  b.setUint32(24, 16000, true); b.setUint32(28, 32000, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true);
+  str(36, "data"); b.setUint32(40, pcm.length * 2, true);
+  pcm.forEach((x, i) => b.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x)) * 32767, true));
+  return new Uint8Array(b.buffer);
+}
+function crc32(bytes) {
+  let c = ~0;
+  for (const x of bytes) { c ^= x; for (let k = 0; k < 8; k++) c = c >>> 1 ^ (c & 1 ? 0xEDB88320 : 0); }
+  return ~c >>> 0;
+}
+function zip(files) {               // plain zip with no compression
+  const enc = new TextEncoder(), body = [], dir = [];
+  let pos = 0;
+  for (const [name, data] of files) {
+    const n = enc.encode(name), h = new DataView(new ArrayBuffer(26));
+    h.setUint16(0, 20, true); h.setUint16(8, 0x21, true);   // date field: 1 Jan 1980
+    h.setUint32(10, crc32(data), true); h.setUint32(14, data.length, true); h.setUint32(18, data.length, true);
+    h.setUint16(22, n.length, true);
+    const common = new Uint8Array(h.buffer), tail = new DataView(new ArrayBuffer(14));
+    tail.setUint32(10, pos, true);
+    body.push(new Uint8Array([80,75,3,4]), common, n, data);
+    dir.push(new Uint8Array([80,75,1,2,20,0]), common, new Uint8Array(tail.buffer), n);
+    pos += 30 + n.length + data.length;
+  }
+  const size = dir.reduce((s, p) => s + p.length, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, size, true); end.setUint32(16, pos, true);
+  return new Blob([...body, ...dir, end.buffer], {type:"application/zip"});
+}
 const PAGE = {
  "zip": "swap_test_recordings.zip",
  "clips": [
@@ -297,7 +362,6 @@ const PAGE = {
 const CLIPS = PAGE.clips;           // [{name, how, text, green}]
 const takes = new Map();            // clip name -> WAV bytes
 let at = 0, live = null, saved = true, busy = false;
-let consent = null;                 // what goes in consent.json, on the page for volunteers only
 const $ = id => document.getElementById(id);
 
 function show() {
@@ -326,125 +390,14 @@ function buttons() {
 }
 function note(text, bad) { $("note").textContent = text; $("note").className = bad ? "bad" : ""; }
 
-// Raw samples, not MediaRecorder: its lossy compression could blur saad and seen.
-const WORKLET = `registerProcessor("tap", class extends AudioWorkletProcessor {
-  process(inputs) { if (inputs[0][0]) this.port.postMessage(inputs[0][0].slice()); return true; }
-});`;
-async function start() {
-  // Turn off the browser's clean-up filters, because they change the sound.
-  const stream = await navigator.mediaDevices.getUserMedia({audio:{
-    channelCount:1, echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
-  if (consent) {                    // what the browser really did. Never the device name: it can hold a person's name.
-    const {noiseSuppression, echoCancellation, autoGainControl, sampleRate} = stream.getAudioTracks()[0].getSettings();
-    const used = {noiseSuppression, echoCancellation, autoGainControl, sampleRate}, all = consent.microphone_settings;
-    if (!all.some(s => JSON.stringify(s) === JSON.stringify(used))) all.push(used);
-  }
-  const ctx = new AudioContext(), parts = [];
-  try {
-    // A data: address, because blob: addresses are refused when the page is a local file.
-    await ctx.audioWorklet.addModule("data:text/javascript," + encodeURIComponent(WORKLET));
-    const tap = new AudioWorkletNode(ctx, "tap");
-    tap.port.onmessage = e => parts.push(e.data);
-    ctx.createMediaStreamSource(stream).connect(tap).connect(ctx.destination);
-  } catch (e) { stream.getTracks().forEach(t => t.stop()); ctx.close(); throw e; }
-  live = {stream, ctx, parts};
-}
+async function start() { live = await openMic(); }
 async function stop() {
-  const {stream, ctx, parts} = live;
+  const open = live;
   live = null;
-  await new Promise(r => setTimeout(r, 150));   // let the last sound arrive
-  stream.getTracks().forEach(t => t.stop());
-  const rate = ctx.sampleRate;
-  await ctx.close();
-  const n = parts.reduce((s, p) => s + p.length, 0);
-  if (n < rate * 0.3) throw new Error("That was too short. Please record it again.");
-  const raw = new Float32Array(n);
-  let o = 0; for (const p of parts) { raw.set(p, o); o += p.length; }
-  // Speech models expect 16,000 samples per second.
-  const off = new OfflineAudioContext(1, Math.ceil(n * 16000 / rate), 16000);
-  const buf = off.createBuffer(1, n, rate); buf.copyToChannel(raw, 0);
-  const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
-  const pcm = (await off.startRendering()).getChannelData(0);
-  let peak = 0; for (const x of pcm) peak = Math.max(peak, Math.abs(x));
-  if (peak < 0.02) throw new Error("Almost silent, so I didn't keep it. Check the microphone.");
-  takes.set(CLIPS[at].name, wav(pcm)); saved = false;
+  const {bytes, peak} = await closeMic(open);
+  takes.set(CLIPS[at].name, bytes); saved = false;
   if (peak > 0.99) note("Too loud, so the sound is distorted. Move back a little and record again.", true);
   else note("Recorded. Play it back to check.");
-}
-function wav(pcm) {
-  const b = new DataView(new ArrayBuffer(44 + pcm.length * 2));
-  const str = (p, s) => [...s].forEach((c, i) => b.setUint8(p + i, c.charCodeAt(0)));
-  str(0, "RIFF"); b.setUint32(4, 36 + pcm.length * 2, true); str(8, "WAVEfmt ");
-  b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
-  b.setUint32(24, 16000, true); b.setUint32(28, 32000, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true);
-  str(36, "data"); b.setUint32(40, pcm.length * 2, true);
-  pcm.forEach((x, i) => b.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x)) * 32767, true));
-  return new Uint8Array(b.buffer);
-}
-function crc32(bytes) {
-  let c = ~0;
-  for (const x of bytes) { c ^= x; for (let k = 0; k < 8; k++) c = c >>> 1 ^ (c & 1 ? 0xEDB88320 : 0); }
-  return ~c >>> 0;
-}
-function zip(files) {               // plain zip with no compression
-  const enc = new TextEncoder(), body = [], dir = [];
-  let pos = 0;
-  for (const [name, data] of files) {
-    const n = enc.encode(name), h = new DataView(new ArrayBuffer(26));
-    h.setUint16(0, 20, true); h.setUint16(8, 0x21, true);   // date field: 1 Jan 1980
-    h.setUint32(10, crc32(data), true); h.setUint32(14, data.length, true); h.setUint32(18, data.length, true);
-    h.setUint16(22, n.length, true);
-    const common = new Uint8Array(h.buffer), tail = new DataView(new ArrayBuffer(14));
-    tail.setUint32(10, pos, true);
-    body.push(new Uint8Array([80,75,3,4]), common, n, data);
-    dir.push(new Uint8Array([80,75,1,2,20,0]), common, new Uint8Array(tail.buffer), n);
-    pos += 30 + n.length + data.length;
-  }
-  const size = dir.reduce((s, p) => s + p.length, 0), end = new DataView(new ArrayBuffer(22));
-  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
-  end.setUint32(12, size, true); end.setUint32(16, pos, true);
-  return new Blob([...body, ...dir, end.buffer], {type:"application/zip"});
-}
-// Volunteers read and tick the consent text before they can record.
-function askConsent(t) {
-  const both = (tag, x) => {        // one element with the Arabic above the English
-    const e = document.createElement(tag), ar = document.createElement("span"), en = document.createElement("span");
-    ar.lang = "ar"; ar.dir = "rtl"; ar.textContent = x.ar; en.textContent = x.en;
-    e.append(ar, en);
-    return e;
-  };
-  const input = (type, x, value, name) => {
-    const label = both("label", x), i = document.createElement("input");
-    i.type = type; i.name = name || ""; i.value = value; i.checked = value === "";
-    label.prepend(i, " ");
-    label.lastChild.before(" / ");
-    return [label, i];
-  };
-  const [agreeRow, agree] = input("checkbox", t.agree, "yes"), [adultRow, adult] = input("checkbox", t.adult, "yes");
-  const sex = ["man", "woman", ""].map(v => input("radio", t.sex[v], v, "sex"));
-  const mics = Object.entries(t.microphone.choices).map(([v, x]) => input("radio", x, v, "microphone"));
-  const go = both("button", t.start), box = $("consent");
-  if (!t.arabic_checked) {
-    const draft = document.createElement("p");
-    draft.className = "bad"; draft.id = "draft";
-    draft.textContent = "Draft: Moe has not checked the Arabic text yet. Don't share this page.";
-    box.append(draft);
-  }
-  box.append(...t.points.map(p => both("p", p)), agreeRow, adultRow, both("p", t.sex), ...sex.map(s => s[0]),
-    both("p", t.noise), both("p", t.microphone), ...mics.map(m => m[0]), go);
-  agree.id = "agree"; adult.id = "adult"; go.id = "go"; go.disabled = true;
-  box.onchange = () => { go.disabled = !(agree.checked && adult.checked && mics.some(m => m[1].checked)); };
-  go.onclick = () => {
-    const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // 32, without the look-alikes I O 0 1
-    const code = [...crypto.getRandomValues(new Uint8Array(6))].map(x => letters[x % 32]).join("");
-    consent = {code, date: new Date().toLocaleDateString("en-CA"), consent_text_version: t.version, adult: true,
-      microphone: mics.find(m => m[1].checked)[1].value, microphone_settings: []};
-    const chosen = sex.find(s => s[1].checked)[1].value;
-    if (chosen) consent.sex = chosen;
-    $("speaker").textContent = `Speaker code / رمز المشارك: ${code}`;
-    $("speaker").hidden = false; $("recorder").hidden = false; box.hidden = true;
-  };
-  box.hidden = false; $("recorder").hidden = true;
 }
 $("rec").onclick = async () => {
   busy = true; buttons(); note("");
@@ -456,16 +409,14 @@ $("back").onclick = () => { at--; note(""); show(); };
 $("next").onclick = () => { at++; note(""); show(); };
 $("save").onclick = () => {
   const files = [...takes].map(([n, d]) => [`${n}.wav`, d]);
-  if (consent) files.unshift(["consent.json", new TextEncoder().encode(JSON.stringify(consent, null, 1) + "\n")]);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(zip(files));
-  a.download = consent ? PAGE.zip.replace(".zip", `_${consent.code}.zip`) : PAGE.zip; a.click();
+  a.download = PAGE.zip; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   saved = true;
   note(`Saved ${takes.size} of ${CLIPS.length} clips to your Downloads folder.`);
 };
 addEventListener("beforeunload", e => { if (!saved) e.preventDefault(); });
-if (PAGE.consent) askConsent(PAGE.consent);
 show();
 </script>
 </body>

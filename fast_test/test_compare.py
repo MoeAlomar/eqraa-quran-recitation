@@ -8,7 +8,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 from compare import EXCEPTIONS, Vocab, check, expected_sounds, likelihoods, load_clips, way1, way2
 
-SYMBOLS = ["_"] + sorted(set("ءبتثجحخدذرزسشصضطظعغفقكلمنهويا\u064e\u064f\u0650\u06e5\u06e6ڇں"))
+SYMBOLS = ["_"] + sorted(set("ءبتثجحخدذرزسشصضطظعغفقكلمنهويا\u064e\u064f\u0650\u06e5\u06e6ڇں۾"))
 VOCAB = Vocab(SYMBOLS, blank=0)
 
 
@@ -137,9 +137,9 @@ class Exceptions(unittest.TestCase):
 
 
 class Data(unittest.TestCase):
-    def test_eighty_clips_all_readable(self):
+    def test_every_clip_is_readable(self):
         clips = load_clips()
-        self.assertEqual(len(clips), 80)
+        self.assertEqual(len(clips), 80 + 96)   # both tests, and 48 new volunteer ayat
         for c in clips.values():
             exp = expected_sounds(c["sounds"], VOCAB)
             self.assertTrue(exp.judged)

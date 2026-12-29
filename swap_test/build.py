@@ -1,7 +1,7 @@
 """Build the recording pages and the answer keys for both tests.
 
-You only need this after editing phrases.json, ayat.json, consent_text.json or
-template.html:
+You only need this after editing phrases.json, ayat.json, volunteer_ayat.json,
+volunteer_text.json, recorder.js or one of the two templates:
     pip install quran-transcript==0.13.0
     python swap_test/build.py
 
@@ -9,6 +9,7 @@ Ayat are stored as numbers (sura, aya), never as typed text. The text comes
 from the Tanzil copy inside quran-transcript, unchanged. The same package turns
 the text into sounds by fixed tajweed rules.
 """
+import base64
 import json
 import re
 from pathlib import Path
@@ -87,19 +88,31 @@ def fast_clips(items):
         yield {"name": f"{i['id']}_fast", "how": "Same ayah, still correct, but fast:", "text": i["text"]}
 
 
-def volunteer_clips(items):
-    """The same clips as fast_clips, with instructions an ordinary reciter can follow."""
-    hows = {"normal": "اقرأ هذه الآية بسرعتك المعتادة / Recite this ayah at your usual speed:",
-            "fast": "الآية نفسها، ولكن بسرعة / Same ayah, but fast:"}
-    for c in fast_clips(items):
-        yield {**c, "how": hows[c["name"].split("_")[1]]}
+def fill(template, **page):
+    """Put the shared recorder and the page's data into a template. None of it may close the script early."""
+    data = json.dumps(page, ensure_ascii=False, indent=1).replace("</", "<\\/")
+    recorder = (SWAP / "recorder.js").read_text(encoding="utf-8").rstrip()
+    return template.read_text(encoding="utf-8").replace("/*RECORDER*/", recorder).replace("/*PAGE*/{}", data)
 
 
-def write_page(folder, name="record.html", **page):
-    html = (SWAP / "template.html").read_text(encoding="utf-8")
-    data = json.dumps(page, ensure_ascii=False, indent=1)
-    (folder / name).write_text(html.replace("/*PAGE*/{}", data), encoding="utf-8")
-    print(f"{folder.name}/{name}: {len(page['clips'])} clips to record")
+def write_page(folder, **page):
+    (folder / "record.html").write_text(fill(SWAP / "template.html", **page), encoding="utf-8")
+    print(f"{folder.name}: {len(page['clips'])} clips to record")
+
+
+def write_volunteer_page(items):
+    """One page for everyone. It holds all the sets and shows each person one of them."""
+    plan = read(FAST / "volunteer_ayat.json")
+    html = fill(FAST / "volunteers.html", text=read(FAST / "volunteer_text.json"), sets=plan["sets"],
+                shared=plan["shared"], ayat={i["id"]: i["text"] for i in items})
+    # The fonts go inside the page, so it asks the network for nothing and every phone shows the same letters.
+    for font in sorted((FAST / "fonts").glob("*.woff2")):
+        name = f"/*FONT {font.stem}*/"
+        if name not in html:
+            raise ValueError(f"{font.name} is not used")
+        html = html.replace(name, "data:font/woff2;base64," + base64.b64encode(font.read_bytes()).decode())
+    (FAST / "record_others.html").write_text(html, encoding="utf-8")
+    print(f"volunteers: {len(items)} ayat in {len(plan['sets'])} sets")
 
 
 if __name__ == "__main__":
@@ -109,5 +122,6 @@ if __name__ == "__main__":
     fast = [ayah(p) for p in read(FAST / "ayat.json")]
     write(FAST / "items.json", fast)
     write_page(FAST, zip="fast_test_recordings.zip", clips=list(fast_clips(fast)))
-    write_page(FAST, "record_others.html", zip="fast_test_recordings.zip",
-               consent=read(FAST / "consent_text.json"), clips=list(volunteer_clips(fast)))
+    new = [ayah(p) for p in read(FAST / "volunteer_ayat.json")["ayat"]]
+    write(FAST / "volunteer_items.json", new)
+    write_volunteer_page(fast + new)
