@@ -6,7 +6,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
-from follow import alike, clean, events, judge_written, passage, written  # noqa: E402
+from follow import Marks, alike, clean, events, judge_written, passage, verdict, written  # noqa: E402
 
 WANT, WORD = "بتثجحخدرزصضطظل", [0, 0, 0, 1, 1, 1, 1, 2, 2, 3, 3, 3, 3, 4]      # made-up sounds, not Quran text
 
@@ -76,6 +76,25 @@ class Events(unittest.TestCase):
             self.assertEqual(len(got), 6)
             for name, (said, right) in got.items():
                 self.assertEqual(right, marks(said)[0] if not name.startswith("no mistake: starts") else set(), name)
+
+    def test_verdict(self):
+        def of(kind, wrong, added):
+            return verdict({"kind": kind, "word": 2}, Marks(wrong, added))
+        self.assertEqual(of("forgotten", {2, 3}, []), (True, 1))
+        self.assertEqual(of("added", set(), [3]), (True, 0))
+        self.assertEqual(of("added", {2}, [5]), (False, 2))
+        self.assertEqual(of("no mistake", {2}, []), (False, 1))
+
+    def test_second_list_with_a_perfect_ear(self):
+        """What the slips would look like if every consonant were heard. The skipped and repeated words only."""
+        texts = {i["id"]: i for i in json.loads((HERE.parent / "fast_test/items.json").read_text(encoding="utf-8"))}
+        order = {"t01": [0, 1, 2, 4, 5, 6], "t02": [0, 1, 2, 4, 5], "t03": [0, 2, 3, 4, 5, 6, 7, 8],
+                 "t13": [0, 1, 2, 3, 2, 3, 4, 5], "t15": [0, 1, 2, 3, 5, 6, *range(9)], "t16": [3, 4, 5]}
+        for s in json.loads((HERE.parent / "slip_test/slips_2.json").read_text(encoding="utf-8")):
+            if s["id"] in order:
+                want, word = written(texts[s["ayah"]]["text"], texts[s["ayah"]]["sounds"])
+                said = "".join(c for w in order[s["id"]] for c, x in zip(want, word, strict=True) if x == w)
+                self.assertEqual(verdict(s, judge_written(want, word, said)), (s["kind"] != "no mistake", 0), s["id"])
 
     def test_alike(self):
         self.assertTrue(alike("بتبت", [0, 0, 1, 1], 0, {1}))

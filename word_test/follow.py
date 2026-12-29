@@ -1,6 +1,7 @@
 """Word rules, second version: follow the reciter through the ayah.
 
-    python word_test/follow.py --slips scores_slip                       # the clips these rules were made from
+    python word_test/follow.py --slips scores_slip slips.json            # the clips these rules were made from
+    python word_test/follow.py --slips scores_slip_2 slips_2.json        # the real test, with new clips
     python word_test/follow.py scores_fastconformer_int8 scores_fastconformer_int8_qahtani \
         --quranmb recordings/quranmb recordings/quranmb/muaalem          # marks on real recordings, old and new rules
     python word_test/follow.py ... --perfect                             # the rules alone, on a perfect transcript
@@ -22,6 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / d) for d in ("word_test", "quranmb", "fast_test", "swap_test")]
 from compare import CONSONANTS, Vocab, load_clips  # noqa: E402
 from listen_or_guess import rate, read  # noqa: E402
+from marks import check  # noqa: E402
 from symbols import CONSONANT  # noqa: E402
 from way2 import positions, truth  # noqa: E402
 from words import ADDED, expected, heard, judge, letters  # noqa: E402
@@ -235,25 +237,47 @@ def show(group, rows):
             print(f"  {name}: caught on that word {rate(sum(g[1] for g in got), len(got))}")
 
 
-def slips(folder):
-    """The 18 real clips. They helped to make these rules, so this can't show how good the rules are."""
+def verdict(slip, marks):
+    """(caught, false marks). An added word is caught by an added mark right before or after the green word."""
+    k = slip["word"]
+    if slip["kind"] == "added":
+        near = [w for w in marks.added if w in (k, k + 1)]
+        return bool(near), len(marks.wrong) + len(marks.added) - len(near)
+    right = marks.wrong & {k} if slip["kind"] != "no mistake" else set()
+    return bool(right), len(marks.wrong - right) + len(marks.added)
+
+
+def slips(folder, name):
+    """Real clips with slips. The first list helped to make these rules, so it can't show how good they are."""
     vocab = Vocab(**json.loads((folder / "vocab.json").read_text(encoding="utf-8")))
     texts = {i["id"]: i for i in json.loads((ROOT / "fast_test/items.json").read_text(encoding="utf-8"))}
-    for s in json.loads((ROOT / "slip_test/slips.json").read_text(encoding="utf-8")):
-        want, word = written(texts[s["ayah"]]["text"], texts[s["ayah"]]["sounds"])
-        m = judge_written(want, word, heard(np.load(folder / f"{s['id']}_{s['kind'].replace(' ', '_')}.npy"), vocab))
-        print(f"{s['id']} {s['kind']:10} word {s['word']}: marked {sorted(m.wrong)}, added before {m.added}")
+    total = {}
+    for s in json.loads((ROOT / "slip_test" / name).read_text(encoding="utf-8")):
+        text, clip = texts[s["ayah"]], f"{s['id']}_{s['kind'].replace(' ', '_')}"
+        want, word = written(text["text"], text["sounds"])
+        m = judge_written(want, word, heard(np.load(folder / f"{clip}.npy"), vocab))
+        caught, false = verdict(s, m)
+        got = [w for w, (_, mark, _) in zip(word, check(clip, text, folder), strict=True) if mark != "nothing"]
+        print(f"{s['id']} {s['kind']:10} word {s['word']}: marked {sorted(m.wrong)}, added before {m.added}; "
+              f"{'' if s['kind'] == 'no mistake' else 'CAUGHT, ' if caught else 'MISSED, '}{false} false; "
+              f"letter rule marks words {got}")
+        t = total.setdefault(s["kind"], [0, 0, 0, 0])
+        for n, x in enumerate((1, caught, false, s["word"] in got)):
+            t[n] += x
+    for kind, (n, caught, false, letter) in total.items():
+        print(f"{kind}: {n} clips, " + ("" if kind == "no mistake" else f"caught {caught}, ") + f"false word marks {false}"
+              + (f", letter rule marks the word in {letter}" if kind == "similar" else ""))
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("folders", type=Path, nargs="*")
-    ap.add_argument("--slips", type=Path)
+    ap.add_argument("--slips", nargs=2, metavar=("SCORES", "LIST"))
     ap.add_argument("--quranmb", type=Path, nargs=2, metavar=("HOME", "SCORES"))
     ap.add_argument("--perfect", action="store_true")
     args = ap.parse_args()
     if args.slips:
-        slips(args.slips)
+        slips(Path(args.slips[0]), args.slips[1])
     clips, jobs = load_clips(), []
     for folder in args.folders:
         for p in sorted(folder.glob("*.npy")):
