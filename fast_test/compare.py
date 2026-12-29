@@ -203,14 +203,15 @@ def way2(lp, exp, vocab):
 
 
 def load_clips():
-    """Every clip of both tests, with the sounds of the correct text."""
+    """Every clip of both tests and the volunteers' page, with the sounds of the correct text."""
     clips = {}
     for i in json.loads((ROOT / "swap_test/items.json").read_text(encoding="utf-8")):
         for v in ("ok", "swap"):
             clips[f"{i['id']}_{v}"] = {**i, "kind": v}
-    for i in json.loads((ROOT / "fast_test/items.json").read_text(encoding="utf-8")):
-        for v in ("normal", "fast"):
-            clips[f"{i['id']}_{v}"] = {**i, "kind": v}
+    for name in ("items.json", "volunteer_items.json"):
+        for i in json.loads((ROOT / "fast_test" / name).read_text(encoding="utf-8")):
+            for v in ("normal", "fast"):
+                clips[f"{i['id']}_{v}"] = {**i, "kind": v}
     return clips
 
 
