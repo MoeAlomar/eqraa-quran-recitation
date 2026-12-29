@@ -36,3 +36,8 @@ The server only hands out files; recordings never reach it. A first visit downlo
 Vowels, measured on Muaalem FastConformer: on correct vowels, another one was heard 0 of 704 times in our own clips and 361 of
 14,178 times (2.5%) in QuranMB, so 206 of 753 fully correct QuranMB clips would get at least one wrong mark. Of the real vowel
 mistakes in QuranMB, 183 of 276 (66%) were heard as another vowel. We accept these marks because a missed mistake is worse here.
+
+## The tanween signs
+
+Our text writes a sequential tanween as a tanween and a small meem, which only one font draws correctly. Ours had drawn a real meem,
+the sign for iqlab. `fast_test/fonts/fix_tanween.py` adds the rule to our font. The text is unchanged.

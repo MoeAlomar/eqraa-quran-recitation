@@ -283,3 +283,6 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
+
+
+quran.woff2 is Amiri Quran 1.003 with one added rule, written by fix_tanween.py, for drawing sequential tanween.
