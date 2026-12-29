@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / d) for d in ("word_test", "quranmb", "fast_test", "swap_test")]
 from build import MOSHAF  # noqa: E402
 from follow import written  # noqa: E402
+from vowels import pair_vowels  # noqa: E402
 
 FIRST, LAST = 78, 114
 
@@ -51,7 +52,11 @@ def main():
             text = Aya(sura, aya).get().uthmani
             sounds = quran_phonetizer(text, MOSHAF).phonemes
             want, word = written(text, sounds)
-            row = {"text": text, "want": want, "word": word, "at": place(text, sounds, len(want))}
+            pairs = pair_vowels(sounds.replace(" ", ""))
+            if "".join(c for c, _ in pairs) != want:
+                raise ValueError(f"{sura}:{aya}: the vowels don't line up")
+            row = {"text": text, "want": want, "word": word, "at": place(text, sounds, len(want)),
+                   "vowels": [v for _, v in pairs]}
             if (sura, aya) in both:
                 e = both[sura, aya]
                 if want.count(e["sound"]) != 1:

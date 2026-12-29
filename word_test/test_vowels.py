@@ -1,7 +1,7 @@
-"""Run: python learn/test_lesson_1.py       The syllables are made up. They aren't from the Quran."""
+"""Run: python word_test/test_vowels.py       The syllables are made up. They aren't from the Quran."""
 import unittest
 
-from lesson_1_vowels import VOWELS, pair_vowels, wrong_vowels
+from vowels import VOWELS, pair_vowels, wrong_vowels
 
 A, U, I = VOWELS
 

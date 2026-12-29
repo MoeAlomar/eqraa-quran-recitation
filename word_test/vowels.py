@@ -1,9 +1,9 @@
-"""Lesson 1: which vowel follows each consonant?
+"""Which vowel follows each consonant?
 
 The model writes down the sounds it hears, such as "بَيلُ" (ba-y-lu). Our app keeps only the consonants, ب ي ل,
-so it can't notice a wrong vowel. These two functions will let it.
+so it can't notice a wrong vowel. These two functions let it. app/follow.js has the same rule.
 
-Write the code where it says TODO, then run:    python learn/test_lesson_1.py
+Test it with:    python word_test/test_vowels.py
 """
 CONSONANTS = "ءبتثجحخدذرزسشصضطظعغفقكلمنهوي"
 VOWELS = "\u064e\u064f\u0650"     # fatha, damma, kasra
@@ -20,8 +20,11 @@ def pair_vowels(sounds):
     pairs = []
     last = ""                     # the sign before this one
     for sign in sounds:
-        # TODO 1: a new consonant? Add (sign, "") to pairs.
-        # TODO 2: a vowel? Give it to the last consonant in pairs, if there is one.
+        if sign in CONSONANTS and sign != last:
+            pairs.append((sign, ""))
+        elif sign in VOWELS and pairs:
+            consonant, _ = pairs[-1]
+            pairs[-1] = (consonant, sign)
         last = sign
     return pairs
 
@@ -31,5 +34,10 @@ def wrong_vowels(want, heard):
 
     A missing vowel isn't a mistake here: the model often doesn't hear short ones.
     """
-    # TODO 3
-    return []
+    places = []
+    for place in range(len(want)):
+        right = want[place][1]
+        said = heard[place][1]
+        if right and said and right != said:
+            places.append(place)
+    return places
