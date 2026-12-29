@@ -4,7 +4,7 @@ recordings/
 *.zip
 transcripts*.csv
 __pycache__/
-.venv/
+.venv*/
 
 # Downloaded models
 models/
