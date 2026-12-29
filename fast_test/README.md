@@ -14,7 +14,14 @@ Open `fast_test/record.html` in Chrome or Edge. Recite each of the 20 ayat twice
 
 ## Step 2: get the model's scores
 
-Not written yet. It needs the HisnLabs model, which we haven't been able to open from the cloud. The output will be one file per clip, holding how likely the model thinks each sound is in each 20 ms slice.
+Unzip the recordings into `recordings/fast`, get the model (the command is at the top of `run_hisnlabs.py`), then:
+
+```
+pip install numpy onnxruntime
+python fast_test/run_hisnlabs.py recordings/fast scores_hisnlabs
+```
+
+It writes one file per clip, holding how likely the model thinks each sound is in each 20 ms slice. Use the same output folder for the swap clips, so step 3 sees both.
 
 ## Step 3: compare the two ways
 

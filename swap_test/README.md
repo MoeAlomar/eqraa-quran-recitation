@@ -19,12 +19,19 @@ Many speakers merge ض and ظ in everyday speech, often without noticing. So bef
 
 ## Step 2: run the models
 
-Not written yet. Each model will produce a CSV with the columns `clip,text`.
+Unzip the recordings into `recordings/swap`, get the model (the command is at the top of `fast_test/run_hisnlabs.py`), then:
+
+```
+pip install numpy onnxruntime
+python fast_test/run_hisnlabs.py recordings/swap scores_hisnlabs
+```
+
+It writes a CSV with the columns `clip,text`. TinyASR isn't connected yet.
 
 ## Step 3: score
 
 ```
-python swap_test/score.py transcripts_hisnlabs.csv
+python swap_test/score.py scores_hisnlabs/transcripts_swap.csv
 ```
 
 ## How to read the result
