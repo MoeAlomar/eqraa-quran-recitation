@@ -65,7 +65,8 @@ class Receiver(unittest.TestCase):
             "bad code": self.zip(code="../../../x"),
             "old consent text": self.zip(consent_text_version="1"),
             "nobody agreed": self.zip(agreed=False), "agreed is a word": self.zip(agreed="yes"),
-            "set is a list": self.zip(set=["3"]), "microphone only": self.zip(code=None),
+            "set is a list": self.zip(set=["3"]), "no code": self.zip(code=None),
+            "long microphone name": self.zip(microphone_other="x" * 61),
             "extra field": self.zip(name="someone"),
         }
         for why, data in bad.items():
