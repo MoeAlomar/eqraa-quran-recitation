@@ -26,7 +26,13 @@ pip install numpy onnxruntime
 python fast_test/run_hisnlabs.py recordings/swap scores_hisnlabs
 ```
 
-It writes a CSV with the columns `clip,text`. TinyASR isn't connected yet.
+It writes a CSV with the columns `clip,text`.
+
+TinyASR needs only Node.js. Get it with the commands at the top of `swap_test/run_tinyasr.js`, then:
+
+```
+node swap_test/run_tinyasr.js recordings/swap scores_tinyasr
+```
 
 ## Step 3: score
 
