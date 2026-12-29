@@ -1,0 +1,15 @@
+# Caddy gets the https certificate by itself and renews it. It keeps no visitor log unless we ask, and we don't.
+{$SITE} {
+	request_body {
+		max_size 40MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Frame-Options DENY
+		Permissions-Policy "microphone=(self), camera=(), geolocation=()"
+		-Server
+	}
+	reverse_proxy receiver:8000
+}

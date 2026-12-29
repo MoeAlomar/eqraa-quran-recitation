@@ -2,8 +2,8 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<!-- The browser itself refuses every request this page might make. data: and blob: never leave the device. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline'; font-src data:; media-src blob:; form-action 'none'">
+<!-- The browser lets this page talk only to the server it came from, and to nobody else. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline'; font-src data:; media-src blob:; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1c2f66">
 <title>Eqraa | إقرأ</title>
@@ -56,7 +56,6 @@ legend { padding:0 0 .6rem; }
 .choices input:focus-visible + span { outline:3px solid var(--indigo); outline-offset:3px; }
 .tick { display:flex; gap:.8rem; align-items:flex-start; padding:.45rem 0; cursor:pointer; }
 .tick input { flex:none; width:1.5rem; height:1.5rem; margin:.15rem 0 0; accent-color:var(--indigo); }
-#guardianBox { border-inline-start:4px solid var(--indigo); padding-inline-start:1rem; display:grid; gap:.4rem; }
 
 /* 2. reciting */
 #recite { flex:1; display:flex; flex-direction:column; padding-top:.9rem; }
@@ -87,6 +86,8 @@ footer { display:flex; justify-content:space-between; gap:1rem; align-items:cent
 #send { flex:1; display:grid; align-content:center; gap:1.5rem; }
 #code { font:600 2.6rem/1.2 Body; letter-spacing:.12em; color:var(--gold); direction:ltr; text-align:start; }
 html[dir=rtl] #code { text-align:end; }
+#remove { display:grid; justify-items:start; } #removeBox { display:grid; gap:.6rem; width:100%; }
+#removeCode { font:600 1.4rem Body; letter-spacing:.12em; text-transform:uppercase; padding:.5rem .8rem; border:1.5px solid #8d9cc4; border-radius:.6rem; width:100%; background:#fff; color:var(--deep); }
 #credit { margin-top:1.2rem; }
 @media (max-height:42rem) { #rec { width:7rem; height:7rem; } #text { line-height:2; } }
 @media (prefers-reduced-motion:reduce) { #rec .voice { transition:none; } }
@@ -103,18 +104,23 @@ html[dir=rtl] #code { text-align:end; }
   <form id="consent">
     <div class="open"><h1 data-t="title"></h1><p data-t="intro"></p></div>
     <section><h2 data-t="before"></h2><ul id="points"></ul></section>
-    <fieldset id="age"></fieldset>
     <fieldset id="microphone"></fieldset>
     <p data-t="noise"></p>
     <fieldset id="sex"></fieldset>
     <div>
-      <div id="guardianBox" hidden>
-        <p data-t="guardian_note"></p>
-        <label class="tick"><input type="checkbox" id="guardian"><span data-t="guardian"></span></label>
-      </div>
-      <label class="tick"><input type="checkbox" id="agree"><span id="agreeText"></span></label>
+      <label class="tick"><input type="checkbox" id="agree"><span data-t="agree"></span></label>
     </div>
     <div><button id="go" class="main" data-t="start"></button><p id="missing" class="small" role="status"></p></div>
+    <p id="questions" class="small"></p>
+  </form>
+  <form id="remove" hidden>
+    <button type="button" id="removeOpen" class="link small" data-t="delete_open" aria-expanded="false"></button>
+    <div id="removeBox" hidden>
+      <label for="removeCode" data-t="delete_label"></label>
+      <input id="removeCode" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12">
+      <button id="removeGo" class="main" data-t="delete"></button>
+      <p id="removed" role="status"></p>
+    </div>
   </form>
 
   <section id="recite" hidden>
@@ -134,7 +140,7 @@ html[dir=rtl] #code { text-align:end; }
   </section>
 
   <section id="send" hidden>
-    <div><h1 data-t="done" tabindex="-1"></h1><p id="ready"></p></div>
+    <div><h1 id="thanks" tabindex="-1"></h1><p id="ready"></p></div>
     <div><p data-t="code"></p><p id="code"></p></div>
     <div><button id="share" class="main"></button><p id="saved" role="status"></p></div>
     <button id="more" class="link" data-t="more"></button>
@@ -228,8 +234,9 @@ function zip(files) {               // plain zip with no compression
 }
 const PAGE = {
  "text": {
-  "version": "2",
+  "version": "3",
   "arabic_checked": false,
+  "contact": "",
   "title": {
    "en": "Lend your recitation",
    "ar": "ساعدنا بتلاوتك"
@@ -239,8 +246,8 @@ const PAGE = {
    "ar": "نبني أداة تنتبه لأخطاء تلاوة القرآن، وتحتاج أن تسمع أصواتًا كثيرة. ستقرأ 12 آية قصيرة، كل آية مرتين."
   },
   "before": {
-   "en": "What you agree to",
-   "ar": "على ماذا توافق؟"
+   "en": "Recording policy",
+   "ar": "سياسة التسجيل"
   },
   "points": [
    {
@@ -248,59 +255,33 @@ const PAGE = {
     "ar": "المشاركة اختيارية، ويمكنك التوقف في أي وقت."
    },
    {
-    "en": "We will use your recording to train and test the tool.",
-    "ar": "سنستخدم تسجيلك لتدريب الأداة واختبارها."
+    "en": "The project is run by Moe, a computer science student. We use your recording to train and test the tool.",
+    "ar": "صاحب المشروع Moe، طالب في علوم الحاسب. نستخدم تسجيلك لتدريب الأداة واختبارها."
    },
    {
-    "en": "The recording stays on your device until you send the file to Moe yourself.",
-    "ar": "يبقى التسجيل على جهازك إلى أن ترسل الملف بنفسك إلى Moe."
+    "en": "When you press Send, your recording goes to the project's private server. We won't publish it, but we may publish the tool that learned from it.",
+    "ar": "عندما تضغط «إرسال» يُحفظ تسجيلك في خادم خاص بالمشروع. لن ننشر تسجيلك، وقد ننشر الأداة التي تعلّمت منه."
    },
    {
-    "en": "We won't publish your recording. We may publish the tool that learned from it.",
-    "ar": "لن ننشر تسجيلك، وقد ننشر الأداة التي تعلّمت منه."
+    "en": "We don't ask for your name, so please don't say it. With your recording we save your answers on this page, the date and the microphone's settings.",
+    "ar": "لا نطلب اسمك، فلا تذكره في التسجيل. نحفظ مع تسجيلك إجاباتك في هذه الصفحة والتاريخ وإعدادات الميكروفون."
    },
    {
-    "en": "You can ask Moe to delete your recording at any time, using the code this page gives you. A tool that already learned from it will stay as it is.",
-    "ar": "يمكنك أن تطلب من Moe حذف تسجيلك في أي وقت، بالرمز الذي ستعطيك إياه هذه الصفحة. أما الأداة التي تعلّمت منه قبل ذلك فتبقى كما هي."
+    "en": "You get a code that lets you delete your recording on this page at any time. A tool that already learned from it stays as it is.",
+    "ar": "ستحصل على رمز يمكنك به حذف تسجيلك من هذه الصفحة في أي وقت. أما الأداة التي تعلّمت منه قبل ذلك فتبقى كما هي."
    },
    {
-    "en": "We don't ask for your name, so please don't say it. The file holds your recordings, your answers on this page and the microphone's settings.",
-    "ar": "لا نطلب اسمك، فلا تذكره في التسجيل. يحتوي الملف على تسجيلاتك وإجاباتك في هذه الصفحة وإعدادات الميكروفون."
-   },
-   {
-    "en": "This is not a judgement of your recitation. We are testing the tool, not you.",
-    "ar": "هذا ليس حكمًا على تلاوتك. نحن نختبر الأداة ولا نختبرك."
+    "en": "We delete all recordings when the project ends, and by 31 December 2027 at the latest.",
+    "ar": "سنحذف كل التسجيلات عند انتهاء المشروع، وفي موعد أقصاه 31 ديسمبر 2027."
    }
   ],
-  "age": {
-   "en": "How old are you?",
-   "ar": "كم عمرك؟",
-   "choices": {
-    "adult": {
-     "en": "18 or older",
-     "ar": "18 سنة أو أكثر"
-    },
-    "under 18": {
-     "en": "Under 18",
-     "ar": "أقل من 18 سنة"
-    }
-   }
-  },
-  "guardian_note": {
-   "en": "Please hand the device to your parent or guardian now. They read this page and tick the first box themselves.",
-   "ar": "أعطِ الجهاز الآن لأحد والديك أو وليّ أمرك، ليقرأ هذه الصفحة ويضع العلامة الأولى بنفسه."
-  },
-  "guardian": {
-   "en": "I am the parent or guardian. I have read this page, and I agree that my child takes part.",
-   "ar": "أنا أحد الوالدين أو وليّ الأمر. قرأت هذه الصفحة وأوافق على مشاركة ابني أو ابنتي."
+  "questions": {
+   "en": "Questions? Write to {c}",
+   "ar": "لأي سؤال، راسلنا على {c}"
   },
   "agree": {
-   "en": "I have read this and I agree.",
-   "ar": "قرأت ما سبق وأوافق عليه."
-  },
-  "agree_young": {
-   "en": "I want to take part too.",
-   "ar": "وأنا أيضًا أريد المشاركة."
+   "en": "I have read the policy and I agree.",
+   "ar": "قرأت السياسة وأوافق عليها."
   },
   "microphone": {
    "en": "Which microphone are you using?",
@@ -341,12 +322,12 @@ const PAGE = {
    "ar": "صوت من؟ (اختياري)",
    "choices": {
     "man": {
-     "en": "Man or boy",
-     "ar": "رجل أو ولد"
+     "en": "Male",
+     "ar": "ذكر"
     },
     "woman": {
-     "en": "Woman or girl",
-     "ar": "امرأة أو بنت"
+     "en": "Female",
+     "ar": "أنثى"
     }
    }
   },
@@ -355,8 +336,8 @@ const PAGE = {
    "ar": "ابدأ التلاوة"
   },
   "missing": {
-   "en": "To start, answer the questions about age and microphone, and tick to agree.",
-   "ar": "لتبدأ، أجب عن سؤالي العمر والميكروفون، وضع علامة الموافقة."
+   "en": "To start, choose your microphone and tick the box above.",
+   "ar": "لتبدأ، اختر الميكروفون وضع علامة الموافقة أعلاه."
   },
   "normal": {
    "en": "At your usual speed",
@@ -431,20 +412,48 @@ const PAGE = {
    "ar": "لم ينجح التسجيل. اضغط لتحاول مرة أخرى."
   },
   "done": {
-   "en": "Thank you. Now send the file.",
-   "ar": "شكرًا لك. بقي أن ترسل الملف."
+   "en": "Thank you. One last step: press Send.",
+   "ar": "شكرًا لك. بقيت خطوة واحدة: اضغط إرسال."
+  },
+  "done_file": {
+   "en": "Thank you. Now save the file.",
+   "ar": "شكرًا لك. بقي أن تحفظ الملف."
+  },
+  "done_sent": {
+   "en": "Thank you",
+   "ar": "شكرًا لك"
   },
   "done_early": {
    "en": "{k} of 24 recordings are ready.",
    "ar": "التسجيلات الجاهزة: {k} من 24."
   },
   "code": {
-   "en": "Your code. Keep it, in case you want your recording deleted later.",
-   "ar": "رمزك. احتفظ به، فقد تحتاجه إذا أردت حذف تسجيلك لاحقًا."
+   "en": "Your code. Take a screenshot of it, in case you want to delete your recording later.",
+   "ar": "رمزك. صوّر الشاشة لتحتفظ به، فقد تحتاجه إذا أردت حذف تسجيلك لاحقًا."
   },
-  "share": {
-   "en": "Send the file to Moe",
-   "ar": "أرسل الملف إلى Moe"
+  "send": {
+   "en": "Send",
+   "ar": "إرسال"
+  },
+  "sending": {
+   "en": "Sending. Keep this page open.",
+   "ar": "جارٍ الإرسال. لا تغلق هذه الصفحة."
+  },
+  "sent": {
+   "en": "We received your recording. You can close this page now. May Allah reward you.",
+   "ar": "وصلنا تسجيلك. يمكنك إغلاق هذه الصفحة الآن. جزاك الله خيرًا."
+  },
+  "send_failed": {
+   "en": "It wasn't sent. Your recordings are still on this page. Check your connection, then press Send again.",
+   "ar": "لم يُرسل التسجيل، وما زال محفوظًا في هذه الصفحة. تأكد من الاتصال بالإنترنت ثم اضغط إرسال مرة أخرى."
+  },
+  "send_later": {
+   "en": "Too many people are sending now. Keep this page open and press Send again later.",
+   "ar": "عدد المرسلين كبير الآن. أبقِ هذه الصفحة مفتوحة واضغط إرسال مرة أخرى لاحقًا."
+  },
+  "send_refused": {
+   "en": "The server didn't accept the recording. Please tell the person who sent you the link.",
+   "ar": "لم يقبل الخادم التسجيل. نرجو إبلاغ من أرسل لك الرابط."
   },
   "save": {
    "en": "Save the file",
@@ -454,13 +463,37 @@ const PAGE = {
    "en": "Saved in your downloads as {f}. Now send that file to Moe. Don't close this page before you have found it.",
    "ar": "حُفظ الملف في التنزيلات باسم {f}. أرسله الآن إلى Moe، ولا تغلق هذه الصفحة قبل أن تجده."
   },
+  "delete_open": {
+   "en": "I took part before and want to delete my recording",
+   "ar": "شاركت من قبل وأريد حذف تسجيلي"
+  },
+  "delete_label": {
+   "en": "Your code",
+   "ar": "رمزك"
+  },
+  "delete": {
+   "en": "Delete my recording",
+   "ar": "احذف تسجيلي"
+  },
+  "deleted": {
+   "en": "Deleted from the server. Our own copy is deleted within a week.",
+   "ar": "حُذف تسجيلك من الخادم، وستُحذف نسختنا خلال أسبوع."
+  },
+  "delete_unknown": {
+   "en": "We have no recording with this code. Check the code and try again.",
+   "ar": "لا يوجد تسجيل بهذا الرمز. تأكد منه وحاول مرة أخرى."
+  },
+  "delete_failed": {
+   "en": "It wasn't deleted. Check your connection and try again.",
+   "ar": "لم يُحذف التسجيل. تأكد من الاتصال بالإنترنت وحاول مرة أخرى."
+  },
   "more": {
    "en": "Go back and record more",
    "ar": "ارجع وسجّل المزيد"
   },
   "private": {
-   "en": "This page sends nothing by itself.",
-   "ar": "هذه الصفحة لا ترسل شيئًا من نفسها."
+   "en": "Nothing is sent until you press Send.",
+   "ar": "لن يُرسل شيء قبل أن تضغط زر الإرسال."
   },
   "credit": {
    "en": "Quran text: Tanzil Project (tanzil.net), Uthmani 1.1, CC BY 3.0, unchanged.",
@@ -628,7 +661,8 @@ const PAGE = {
 };
 const T = PAGE.text, $ = id => document.getElementById(id);
 const takes = new Map();            // clip name -> WAV bytes
-let lang = "ar", consent = null, clips = [], at = 0, live = null, busy = false, saved = true, said = null, file = null;
+const ONLINE = location.protocol.startsWith("http");   // opened from the server, or as a file on this device
+let lang = "ar", sent = "", consent = null, clips = [], at = 0, live = null, busy = false, saved = true, said = null, file = null;
 
 // The end-of-verse rosette: a circle with eight petals.
 const ROSETTE = (() => {
@@ -664,24 +698,22 @@ function setLanguage(l) {
   $("language").textContent = lang === "ar" ? "English" : "العربية";
   $("language").lang = lang === "ar" ? "en" : "ar";
   document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
-  for (const id of ["age", "microphone", "sex"]) {
+  for (const id of ["microphone", "sex"]) {
     $(id).firstChild.textContent = T[id][lang];
     $(id).querySelectorAll("span").forEach(s => s.textContent = T[id].choices[s.dataset.choice][lang]);
   }
+  $("questions").textContent = T.contact ? t("questions", {c: T.contact}) : "";
   $("points").replaceChildren(...T.points.map(p => {
     const li = document.createElement("li");
     li.append(rosette(), p[lang]);
     return li;
   }));
-  askAge(); if (consent) { show(); showSend(); }
+  mayStart(); if (consent) { show(); showSend(); }
 }
 
 // ---- 1. consent
-function askAge() {
-  const young = chosen("age") === "under 18";
-  $("guardianBox").hidden = !young;
-  $("agreeText").textContent = t(young ? "agree_young" : "agree");
-  const ok = chosen("age") && chosen("microphone") && $("agree").checked && (!young || $("guardian").checked);
+function mayStart() {              // no recording without the tick
+  const ok = chosen("microphone") && $("agree").checked;
   $("go").disabled = !ok;
   $("missing").textContent = ok ? "" : t("missing");
 }
@@ -696,19 +728,15 @@ function shuffle(a) {               // so that nobody's first or last ayat are a
   }
   return a;
 }
-$("consent").onchange = e => {
-  if (e.target.name === "age") $("guardian").checked = $("agree").checked = false;   // the right person must tick
-  askAge();
-};
+$("consent").onchange = mayStart;
 $("consent").onsubmit = e => {
   e.preventDefault();
   if ($("go").disabled) return;
   const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // 32, without the look-alikes I O 0 1
-  const code = [...crypto.getRandomValues(new Uint8Array(6))].map(x => letters[x % 32]).join("");
-  const set = pickSet(), young = chosen("age") === "under 18";
+  const code = [...crypto.getRandomValues(new Uint8Array(8))].map(x => letters[x % 32]).join("");
+  const set = pickSet();
   consent = {code, set, date: new Date().toLocaleDateString("en-CA"), consent_text_version: T.version, language: lang,
-    age: chosen("age"), microphone: chosen("microphone"), microphone_settings: []};
-  if (young) consent.guardian_agreed = true;
+    agreed: true, microphone: chosen("microphone"), microphone_settings: []};
   if (chosen("sex")) consent.sex = chosen("sex");
   clips = shuffle([...PAGE.shared, ...PAGE.sets[set]]).flatMap(id => ["normal", "fast"].map(speed => ({name: `${id}_${speed}`, id, speed})));
   $("beads").replaceChildren(...clips.filter((_, i) => i % 2 === 0).map(() => { const li = document.createElement("li"); li.append(rosette()); return li; }));
@@ -717,6 +745,7 @@ $("consent").onsubmit = e => {
 };
 function go(screen) {
   for (const s of ["consent", "recite", "send"]) $(s).hidden = s !== screen;
+  $("remove").hidden = !ONLINE || screen !== "consent";
   document.body.classList.toggle("reciting", screen !== "consent");
   $("credit").hidden = screen === "recite";     // leave the room to the ayah
   scrollTo(0, 0);
@@ -755,7 +784,7 @@ async function tap() {
     if (live) {
       const open = live; live = null;
       const {bytes, peak} = await closeMic(open);
-      takes.set(clips[at].name, bytes); saved = false; file = null;
+      takes.set(clips[at].name, bytes); saved = false; file = null; sent = "";
       if (peak > 0.99) say("loud", true);
     } else {
       if (!navigator.mediaDevices?.getUserMedia) throw problem("no_microphone");
@@ -771,7 +800,7 @@ async function tap() {
   busy = false; $("rec").style.setProperty("--voice", 0); show();
 }
 $("rec").onclick = tap;
-$("again").onclick = () => { takes.delete(clips[at].name); file = null; tap(); };
+$("again").onclick = () => { takes.delete(clips[at].name); file = null; sent = ""; tap(); };
 $("listen").onclick = () => {
   URL.revokeObjectURL($("play").src);
   $("play").src = URL.createObjectURL(new Blob([takes.get(clips[at].name)], {type: "audio/wav"}));
@@ -794,32 +823,53 @@ function makeFile() {
     ...clips.filter(c => takes.has(c.name)).map(c => [`${c.name}.wav`, takes.get(c.name)])];
   return file = new File([zip(inside)], `eqraa_set${consent.set}_${consent.code}.zip`, {type: "application/zip"});
 }
-const canShare = () => { try { return matchMedia("(pointer:coarse)").matches && navigator.canShare({files: [makeFile()]}); } catch { return false; } };
 function showSend() {
   if ($("send").hidden) return;
+  $("thanks").textContent = t(sent === "sent" ? "done_sent" : ONLINE ? "done" : "done_file");
   $("code").textContent = consent.code;
   $("ready").textContent = takes.size < clips.length ? t("done_early", {k: takes.size}) : "";
-  $("share").textContent = t(canShare() ? "share" : "save");
-  $("saved").textContent = saved && !canShare() ? t("saved", {f: makeFile().name}) : "";
+  $("share").textContent = t(ONLINE ? "send" : "save");
+  $("share").disabled = sent === "sending";
+  $("share").hidden = sent === "sent";
+  $("more").hidden = sent === "sending" || takes.size === clips.length && sent === "sent";
+  $("saved").textContent = sent ? t(sent, {f: makeFile().name}) : "";
 }
 $("share").onclick = async () => {
   const f = makeFile();
-  if (canShare()) {
-    try { await navigator.share({files: [f]}); saved = true; return; }
-    catch (e) { if (e.name === "AbortError") return; }       // they closed the list of apps
+  if (ONLINE) {
+    sent = "sending"; showSend();
+    try {
+      const r = await fetch("upload", {method: "POST", body: f, headers: {"Content-Type": "application/zip"}});
+      sent = r.ok ? "sent" : r.status === 429 || r.status === 507 ? "send_later" : r.status < 500 ? "send_refused" : "send_failed";
+    } catch { sent = "send_failed"; }
+    saved = sent === "sent";
+  } else {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(f); a.download = f.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    saved = true; sent = "saved";
   }
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(f); a.download = f.name; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  saved = true;
-  $("saved").textContent = t("saved", {f: f.name});
+  showSend();
+};
+$("removeOpen").onclick = () => { const b = $("removeBox"); b.hidden = !b.hidden; $("removeOpen").setAttribute("aria-expanded", !b.hidden); if (!b.hidden) $("removeCode").focus(); };
+$("remove").onsubmit = async e => {
+  e.preventDefault();
+  const code = $("removeCode").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!code) return;
+  $("removeGo").disabled = true;
+  try {
+    const r = await fetch(`recordings/${code}`, {method: "DELETE"});
+    $("removed").textContent = t(r.ok ? "deleted" : r.status === 404 ? "delete_unknown" : "delete_failed");
+  } catch { $("removed").textContent = t("delete_failed"); }
+  $("removeGo").disabled = false;
 };
 $("more").onclick = () => { go("recite"); const i = clips.findIndex(c => !takes.has(c.name)); at = i < 0 ? 0 : i; show(); };
 $("language").onclick = () => setLanguage(lang === "ar" ? "en" : "ar");
 addEventListener("beforeunload", e => { if (!saved) e.preventDefault(); });
 
-["age", "microphone", "sex"].forEach(choices);
+["microphone", "sex"].forEach(choices);
 $("draft").hidden = T.arabic_checked;
+$("remove").hidden = !ONLINE;
 setLanguage("ar");
 </script>
 </body>
