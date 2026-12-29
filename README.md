@@ -4,6 +4,7 @@ Finds pronunciation mistakes in Quran recitation, in the browser. Audio never le
 
 Status: early testing. Nothing here is a replacement for a qualified teacher.
 
+- [The app](app/README.md): recite an ayah and see the mistakes. First version, on your own computer.
 - [Letter-swap test](swap_test/README.md): do existing models notice ض/ظ and ص/س swaps, or hide them?
 - [Slip test](slip_test/README.md): does the word checker notice words that are really forgotten, swapped or added?
 - [Fast recitation test](fast_test/README.md): how many false alarms does correct but fast recitation cause?

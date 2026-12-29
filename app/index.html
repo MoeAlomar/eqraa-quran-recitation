@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1c2f66">
+<title>إقرأ</title>
+<!-- Fonts, all under the SIL Open Font License 1.1: Amiri Quran, Reem Kufi, Readex Pro. Notices: /fonts/LICENSES.txt -->
+<style>
+@font-face { font-family:Quran; src:url("/fonts/quran.woff2"); }
+@font-face { font-family:Title; src:url("/fonts/title-arabic.woff2"); }
+@font-face { font-family:Body; font-weight:160 700; src:url("/fonts/body-latin.woff2"); }
+@font-face { font-family:Body; font-weight:160 700; src:url("/fonts/body-arabic.woff2"); unicode-range:U+600-6FF; }
+:root { --indigo:#1c2f66; --deep:#14234f; --gold:#ecc979; --silver:#b9c6e2; --paper:#f1f4fa; --red:#c5303a; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; min-height:100dvh; background:var(--paper); color:var(--deep); font:400 1.0625rem/1.7 Body, system-ui, sans-serif;
+  display:grid; grid-template-rows:auto 1fr auto; }
+p { margin:0; }
+button, select { font:inherit; color:inherit; }
+button { cursor:pointer; background:none; border:0; min-height:2.75rem; padding:.4rem .9rem; border-radius:.6rem; }
+button:disabled, select:disabled { opacity:.45; cursor:default; }
+:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
+.in { width:100%; max-width:54rem; margin:0 auto; padding-inline:1.25rem; }
+
+header { background:var(--indigo); color:var(--paper); padding-block:.8rem; }
+header .in { display:flex; flex-wrap:wrap; gap:.6rem 1.6rem; align-items:center; }
+h1 { margin:0; font:600 1.9rem/1.3 Title; color:var(--gold); margin-inline-end:auto; }
+header label { display:flex; gap:.5rem; align-items:center; }
+select { background:var(--deep); border:1px solid #5b6fa8; border-radius:.5rem; padding:.35rem .6rem; min-height:2.75rem; }
+
+main { padding-block:1.5rem; display:grid; align-content:center; gap:1.25rem; }
+#text { font:clamp(1.8rem, 5.2vw, 2.7rem)/2.3 Quran, serif; text-align:center; text-wrap:pretty; }
+#text .n { font:400 .95rem/1 Body; display:inline-grid; place-content:center; min-width:1.9rem; height:1.9rem; padding-inline:.35rem;
+  border:1.5px solid var(--indigo); border-radius:1rem; vertical-align:middle; margin-inline:.35rem; }
+#text .w { border-radius:.3rem; }
+#text .wrong { color:var(--red); background:linear-gradient(#f7d9da, #f7d9da) center 65%/100% 62% no-repeat; }
+#text .bad { color:var(--red); text-decoration:underline; text-decoration-thickness:.09em; text-underline-offset:.5em; }
+#text .skipped { opacity:.4; }
+#text .added { font:600 .85rem/1 Body; color:#fff; background:var(--red); padding:.3rem .6rem; border-radius:1rem; vertical-align:middle; }
+.hide #text .w { visibility:hidden; }
+#result { text-align:center; }
+#result strong { font-weight:600; }
+#extra { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:.5rem 1rem; }
+#extra a { color:inherit; padding:.6rem 0; text-underline-offset:.3em; }
+
+footer { background:#fff; border-top:1px solid #d5dcec; padding-block:1rem max(1rem, env(safe-area-inset-bottom)); }
+#controls { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:.8rem; }
+#rec { background:var(--indigo); color:#fff; font-weight:600; min-height:3.6rem; min-width:11rem; border-radius:2rem;
+  box-shadow:0 0 0 calc(1.1rem * var(--voice, 0)) #1c2f6633; transition:box-shadow .08s linear; }
+#rec.on { background:var(--red); --ring:#c5303a33; }
+#controls > :first-child { justify-self:start; } #controls > :last-child { justify-self:end; }
+#say { text-align:center; min-height:1.7em; margin-top:.5rem; }
+.options { display:flex; flex-wrap:wrap; justify-content:center; gap:.3rem 1.6rem; margin-top:.4rem; }
+.options label { display:flex; gap:.5rem; align-items:center; min-height:2.5rem; cursor:pointer; }
+.options input { width:1.25rem; height:1.25rem; accent-color:var(--indigo); }
+details { margin-top:.6rem; font-size:.9rem; } summary { cursor:pointer; text-align:center; }
+details p { margin-top:.5rem; } details a { color:inherit; }
+.notice { font-size:.9rem; text-align:center; margin-top:.5rem; }
+@media (max-width:34rem) { h1 { flex-basis:100%; } header label { flex:1; white-space:nowrap; } header label:first-of-type { flex-basis:100%; } header select { flex:1; min-width:0; } #controls button { padding-inline:.5rem; } }
+@media (prefers-reduced-motion:reduce) { #rec { transition:none; } }
+</style>
+<script type="importmap">{"imports": {
+  "@litertjs/core": "/node_modules/@litertjs/core/dist/index.js",
+  "@litertjs/wasm-utils": "/node_modules/@litertjs/wasm-utils/dist/index.js"}}</script>
+</head>
+<body>
+<header><div class="in">
+  <h1>إقرأ</h1>
+  <label>السورة <select id="sura"></select></label>
+  <label>من آية <select id="from"></select></label>
+  <label>إلى <select id="to"></select></label>
+</div></header>
+
+<main class="in">
+  <div id="text"></div>
+  <p id="result" role="status" hidden></p>
+  <div id="extra" hidden><audio id="play" controls></audio><a id="save">احفظ التسجيل</a></div>
+</main>
+
+<footer><div class="in">
+  <div id="controls">
+    <button id="back">السابقة</button>
+    <button id="rec" disabled>ابدأ التلاوة</button>
+    <button id="next">التالية</button>
+  </div>
+  <p id="say" role="status">يجري تحميل النموذج. أول مرة تأخذ وقتًا أطول.</p>
+  <div class="options">
+    <label><input id="hide" type="checkbox"> أخفِ الآيات وأنا أتلو</label>
+    <label><input id="letters" type="checkbox" checked> أظهر أخطاء الحروف</label>
+  </div>
+  <p class="notice">هذا المعلّم القرآني نموذج ذكاء اصطناعي قد يخطئ؛ فهو للإعانة فقط ولا يُعتمد عليه، وليس بديلاً عن معلّمٍ مُتقِنٍ مُجاز؛ لأنّ القرآن لا يُؤخذ إلا بالمشافهة.</p>
+  <details><summary>عن الأداة</summary>
+    <p>صوتك يبقى في هذه الصفحة ولا يُرسل إلى أي مكان. لا تتحقق هذه النسخة من الحركات ولا المدود ولا أحكام التجويد.</p>
+    <p lang="en" dir="ltr">This Quranic Teacher is an artificial-intelligence model that may make mistakes. It is intended for assistance only and must not be relied upon. It is not a replacement for a proficient, authorized teacher, because the Quran is only received through oral transmission (mushafahah).</p>
+    <p lang="en" dir="ltr">Quran text: <a href="https://tanzil.net">Tanzil Project</a>, Uthmani 1.1, CC BY 3.0, unchanged. Model: <a href="https://huggingface.co/obadx/muaalem-fastconformer-base-v1">muaalem-fastconformer-base-v1</a> by obadx, unchanged, under the <a href="/model/LICENSE">Quran Muaalem License 1.1</a> (<a href="/model/NOTICE">notice</a>). Runtime: LiteRT.js, Apache-2.0.</p>
+  </details>
+</div></footer>
+
+<script src="/recorder.js"></script>
+<script type="module">
+import { load, listen, readWav } from "/engine.js";
+import { consonants, join, judge } from "./follow.js";
+const $ = id => document.getElementById(id), say = t => $("say").textContent = t;
+const digits = n => n.toLocaleString("ar-SA-u-nu-arab");
+let suras, mic, ready = false, last = null, url = null;     // last: the marks now on the screen
+
+const range = () => ({ s: suras[$("sura").value], from: +$("from").value, to: +$("to").value });
+const option = (value, text) => Object.assign(document.createElement("option"), { value, textContent: text });
+const span = (name, text = "") => Object.assign(document.createElement("span"), { className: name, textContent: text });
+
+function pickSura(k) {
+  $("sura").value = k;
+  for (const id of ["from", "to"]) $(id).replaceChildren(...suras[k].ayat.map((_, n) => option(n, digits(n + 1))));
+  pickAyat(0, 0);
+}
+function pickAyat(from, to) {
+  $("from").value = from; $("to").value = Math.max(from, to);
+  clear();
+}
+function clear() {
+  last = null;
+  $("result").hidden = $("extra").hidden = true;
+  $("play").pause();
+  draw();
+  const { s, from, to } = range();
+  $("back").disabled = !!mic || (from === 0 && s === suras[0]);
+  $("next").disabled = !!mic || (to === s.ayat.length - 1 && s === suras.at(-1));
+}
+
+// One word. The letters around a marked one stay as they are; only the colour changes.
+function drawWord(word, bad) {
+  const out = span("w"), parts = word.text.match(/\P{M}\p{M}*/gu);
+  let at = word.from;
+  for (const p of parts) {
+    const hit = bad.some(b => b >= at && b < at + p.length);
+    out.append(hit ? span("bad", p) : p);
+    at += p.length;
+  }
+  return out;
+}
+function draw() {
+  const { s, from, to } = range(), all = join(s.ayat.slice(from, to + 1)), text = $("text");
+  const letters = last && $("letters").checked ? last.letters.map(k => all.where[k]) : [];
+  text.replaceChildren();
+  all.words.forEach((w, n) => {
+    if (last?.added.includes(n)) text.append(span("added", "كلمة زائدة"), " ");
+    const el = drawWord(w, letters.filter(l => l.ayah === w.ayah).map(l => l.at));
+    if (last?.wrong.includes(n)) el.classList.add("wrong");
+    if (last && n < last.start) el.classList.add("skipped");
+    text.append(el, " ");
+    if (all.words[n + 1]?.ayah !== w.ayah) text.append(span("n", digits(from + w.ayah + 1)), " ");
+  });
+  if (last?.added.includes(all.words.length)) text.append(span("added", "كلمة زائدة"));
+  if (!last) return;
+  const parts = [];
+  if (last.wrong.length) parts.push(`كلمات خاطئة أو منسية: ${digits(last.wrong.length)}`);
+  if (last.added.length) parts.push(`كلمات زائدة: ${digits(last.added.length)}`);
+  if (letters.length) parts.push(`حروف تحتها خط: ${digits(letters.length)}`);
+  $("result").textContent = parts.length ? parts.join("، ") : "لم ألحظ خطأ.";
+  $("result").hidden = false;
+}
+
+// audio -> marks for the ayat on the screen
+async function check(audio) {
+  const { s, from, to } = range(), all = join(s.ayat.slice(from, to + 1));
+  const said = consonants((await listen(audio)).text), marks = judge(all.want, all.word, said, all.also);
+  // Anything before the first word may be the isti'adha or the basmala, so it isn't an added word.
+  marks.added = marks.added.filter(w => w !== 0);
+  return { ...marks, said };
+}
+window.eqraa = { check, readWav, pick: (sura, from, to = from) => {     // for tests: the tests' own recordings
+  pickSura(suras.findIndex(s => s.number === sura)); pickAyat(from - 1, to - 1); } };
+
+const problems = { short: "التسجيل قصير جدًا. أعد التلاوة.", silent: "لم أسمع صوتًا. تأكد من الميكروفون.",
+  NotAllowedError: "اسمح للصفحة باستخدام الميكروفون ثم أعد المحاولة.", NotFoundError: "لا يوجد ميكروفون في هذا الجهاز." };
+const wrongWith = e => say(problems[e.code] || problems[e.name] || `حدث خطأ: ${e.message}`);
+function busy(on) {
+  for (const id of ["sura", "from", "to", "back", "next"]) $(id).disabled = on;
+}
+$("rec").onclick = async () => {
+  $("rec").disabled = true;
+  if (!mic) {
+    try {
+      clear();
+      busy(true);
+      say("انتظر لحظة…");
+      mic = await openMic(x => $("rec").style.setProperty("--voice", Math.min(1, 6 * Math.sqrt(x.reduce((a, b) => a + b * b, 0) / x.length))));
+      document.body.classList.toggle("hide", $("hide").checked);
+      $("rec").classList.add("on");
+      $("rec").textContent = "انتهيت";
+      say("اتلُ الآن.");
+    } catch (e) { mic = null; busy(false); clear(); wrongWith(e); }
+  } else {
+    const m = mic;
+    mic = null;
+    $("rec").classList.remove("on");
+    $("rec").style.removeProperty("--voice");
+    $("rec").textContent = "ابدأ التلاوة";
+    say("أراجع تلاوتك…");
+    try {
+      const { bytes } = await closeMic(m), marks = await check(readWav(bytes.buffer));
+      document.body.classList.remove("hide");
+      busy(false);
+      clear();
+      last = marks;
+      draw();
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+      const { s, from, to } = range();
+      $("play").src = $("save").href = url;
+      $("save").download = `eqraa_${s.number}_${from + 1}-${to + 1}.wav`;
+      $("extra").hidden = false;
+      say("");
+    } catch (e) { document.body.classList.remove("hide"); busy(false); clear(); wrongWith(e); }
+  }
+  $("rec").disabled = false;
+};
+$("sura").onchange = () => pickSura(+$("sura").value);
+$("from").onchange = () => pickAyat(+$("from").value, +$("to").value);
+$("to").onchange = () => pickAyat(Math.min(+$("from").value, +$("to").value), +$("to").value);
+$("letters").onchange = draw;
+$("next").onclick = () => {
+  const { s, to } = range();
+  if (to + 1 < s.ayat.length) pickAyat(to + 1, to + 1); else pickSura(+$("sura").value + 1);
+};
+$("back").onclick = () => {
+  const { from } = range();
+  if (from) pickAyat(from - 1, from - 1);
+  else { pickSura(+$("sura").value - 1); const n = range().s.ayat.length - 1; pickAyat(n, n); }
+};
+
+// After loading, the browser itself refuses every request that this page might make.
+function lockNetwork() {
+  const m = document.createElement("meta");
+  m.httpEquiv = "Content-Security-Policy";
+  m.content = "default-src 'none'; script-src data:; media-src blob:; form-action 'none'";
+  document.head.append(m);
+}
+try {
+  suras = await (await fetch("ayat.json")).json();
+  $("sura").replaceChildren(...suras.map((s, k) => option(k, s.name)));
+  pickSura(suras.findIndex(s => s.number === 103));
+  await Promise.all(["Quran", "Title", "Body"].map(f => document.fonts.load(`20px ${f}`, "اa")));
+  await load(crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1);
+  await listen(new Float32Array(16000));      // the first run is slower, so do it now
+  lockNetwork();
+  ready = true;
+  $("rec").disabled = false;
+  say("اختر الآيات ثم ابدأ. لا داعي للبسملة.");
+} catch (e) { say(`لم يعمل النموذج: ${e.message}`); }
+window.eqraa.ready = ready;
+</script>
+</body>
+</html>
