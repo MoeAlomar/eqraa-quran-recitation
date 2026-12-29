@@ -14,8 +14,10 @@ sys.path.insert(0, str(Path(__file__).parent))
 import listen_or_guess
 from against_expected import merged, nearest, paused
 from listen_or_guess import all_sounds, align, challenge_counts, errors, f1, kind, spelled
+from match import consonants, same
 from prepare import mono
 from symbols import CANT_TELL, INVENTORY, from_muaalem, from_spelling
+from way2 import positions, truth
 
 A, U, I = "\u064e", "\u064f", "\u0650"
 
@@ -159,6 +161,34 @@ class Unfair(unittest.TestCase):
         self.assertEqual(paused("b a d i".split()), "b a d".split())
         self.assertEqual(paused("b a d ii".split()), "b a d ii".split())
         self.assertEqual(nearest(["b a d i".split(), "b a d".split()], "b a t".split()), "b a d".split())
+
+
+class Matching(unittest.TestCase):
+    def test_joining_and_doubling(self):
+        self.assertEqual(consonants("m i n mm a".split()), consonants("m i mm a".split()))
+        self.assertEqual(consonants("b a n y a".split()), consonants("b a yy a".split()))
+        self.assertEqual(consonants("q a d tt a".split()), "qt")
+        self.assertEqual(consonants("m i n b a".split()), "mmb")
+        self.assertEqual(consonants("m a n a b".split()), "mnb")
+
+    def test_start_and_stop(self):
+        self.assertTrue(same("bdt", "bdh") and same("bdn", "bd") and same("lbd", "<lbd") and same("bd", "bd"))
+        self.assertFalse(same("bdh", "bdt") or same("bd", "bdn") or same("<bd", "bd") or same("bsd", "bSd"))
+
+
+class Checker(unittest.TestCase):
+    def test_truth(self):
+        self.assertEqual([truth("s", y) for y in ("s", "S", "z", None, "a", "ss")],
+                         ["right", "swap it can warn about", "other swap", "left out", "left out", "doubling"])
+
+    def test_positions(self):
+        rows = positions("m a n y a s a d u".split(), "m a n y a S a".split(), list("mysd"))
+        self.assertEqual(rows, [(0, "m", "m", False, False), (1, "y", "y", True, False),
+                                (2, "s", "S", False, False), (3, "d", None, False, True)])
+
+    def test_a_sound_that_only_one_side_has(self):
+        rows = positions("b a t u".split(), "b a t u".split(), list("bh"))     # t in the text, h when stopping
+        self.assertEqual([r[0] for r in rows], [0])
 
 
 class Files(unittest.TestCase):

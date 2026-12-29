@@ -32,6 +32,26 @@ describes how the output differs from the expected sounds, so it can't show gues
    doesn't count a sound that the model adds between two others as a false alarm. Before trusting an F1, check that the
    expected text scores about F1 0.0033 and PER 6.82%, as in the [paper](https://openreview.net/pdf?id=FboBikltbj).
 
+## Rules for the app's checker (way 2)
+
+Way 2 needs the expected sounds in the model's own symbols, with madd counts, so each text is first found in our Tanzil
+copy. These rules were written after the scores above were seen, but before any way 2 score. Nothing is tuned here:
+MARGIN and the LIKELY list are the app's.
+
+1. `match.py` looks for each text as whole words of one ayah. The consonants must be equal after tajweed's joining,
+   ignoring doubling. Only the hamza of a first "al", and ة or tanween at the stop, may differ. With several passages, the
+   one with the fewest differences wins, vowels included. A tie or no match leaves the text out. It matched 67 of the 97
+   texts, which is 1,143 of the 1,642 clips.
+2. The expected sounds are the app's: correct tajweed, stopping at the end. A consonant is judged if both sides have it.
+   Way 1 is counted on the same consonants.
+3. Real mistakes are counted in three groups: swaps in the LIKELY list, other swaps, and consonants left out. Way 2 can
+   only call the first group wrong. For the others the best it can say is "unsure". It can't see added sounds or doubling:
+   places where only the doubling differs are left out and counted.
+4. The speakers may not use tajweed, and may not stop at the end. So everything is shown four times: with all consonants,
+   without those that follow a noon with no vowel or are joined to the one before, without the last one, and without both.
+   A hidden noon or meem is never judged by the checker.
+5. A warning is real if the experts marked any swap or a missing consonant there, whichever letter way 2 names.
+
 ## What the symbols can't carry over
 
 | Ours | Theirs | Effect |
@@ -57,4 +77,6 @@ python fast_test/run_fastconformer.py recordings/quranmb/clips recordings/quranm
 node swap_test/run_tinyasr.js recordings/quranmb/clips recordings/quranmb/tinyasr
 python quranmb/against_expected.py references.csv muaalem.csv
 python quranmb/listen_or_guess.py references.csv labels_test.csv muaalem.csv tinyasr.csv
+python quranmb/match.py recordings/quranmb
+python quranmb/way2.py recordings/quranmb recordings/quranmb/muaalem
 ```
