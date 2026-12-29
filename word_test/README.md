@@ -61,3 +61,30 @@ python word_test/words.py scores_fastconformer_int8 scores_fastconformer_int8_qa
 - Jumping to a similar ayah.
 - Stopping in the middle also changes the sounds (the stopping form of the word).
 - A short word (one or two consonants) that is added, and words that differ only in vowels.
+
+## Second version of the rules: `follow.py`
+
+Real recordings with slips (`slip_test/`) showed that the model heard every slip we checked, and that the rules above
+were the weak part. Three things changed. They were chosen from those 18 clips, so **those clips can't show how good the
+new rules are.** That needs new recordings.
+
+1. **Written words.** Every written word is judged on its own, also when tajweed joins it to the next one. A long sound
+   shared by two words belongs to the second.
+2. **Repeats.** The reciter may go back to the start of any earlier word. A word said more than once is judged by its best
+   reading, so someone who corrects a mistake gets no mark.
+3. **Late start.** Starting at the third word or later isn't a mistake. If only the first word is missing, it is forgotten.
+
+Going back and starting late each cost 4.5 points (`JUMP`), where a match gives 1 and any difference costs 1. That is a
+little more than an added word of 3 consonants, so an added word that is almost like the one before it is still marked.
+A late start that skips only a few consonants is therefore marked too: a false alarm is better than a missed mistake.
+
+A word with **one consonant** is now marked if nothing was heard in its place. A different consonant there is left to the
+letter rule. Similar words are also left to the letter rule. The value of `JUMP` was fixed before any real transcript was
+scored, and no other values were tried on one.
+
+`follow.py` counts the marks on unchanged recordings with the old and the new rules. It also cuts and copies real
+transcripts to simulate repeats, late starts and forgotten words. A real pause or restart also changes the sounds, and
+that isn't simulated.
+
+On a perfect transcript of our 68 ayat, with five random places in each: no mark after any repeat (1,020 of 1,020) or on
+an unchanged ayah (68 of 68), no mark after 324 of 340 late starts, and 325 of 340 forgotten words caught.
