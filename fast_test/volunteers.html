@@ -109,6 +109,7 @@ html[dir=rtl] #code { text-align:end; }
     </div>
     <p data-t="noise"></p>
     <fieldset id="sex"></fieldset>
+    <fieldset id="age"></fieldset>
     <div>
       <label class="tick"><input type="checkbox" id="agree"><span data-t="agree"></span></label>
     </div>
@@ -194,7 +195,7 @@ function setLanguage(l) {
   $("language").textContent = lang === "ar" ? "English" : "العربية";
   $("language").lang = lang === "ar" ? "en" : "ar";
   document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
-  for (const id of ["microphone", "sex"]) {
+  for (const id of ["microphone", "sex", "age"]) {
     $(id).firstChild.textContent = T[id][lang];
     $(id).querySelectorAll("span").forEach(s => s.textContent = T[id].choices[s.dataset.choice][lang]);
   }
@@ -254,7 +255,7 @@ $("consent").onsubmit = e => {
   consent = {code, person: me.person, name, set, date: new Date().toLocaleDateString("en-CA"), consent_text_version: T.version, language: lang,
     agreed: true, microphone: chosen("microphone"), microphone_settings: []};
   if (consent.microphone === "other") consent.microphone_other = $("other").value.trim();
-  if (chosen("sex")) consent.sex = chosen("sex");
+  for (const id of ["sex", "age"]) if (chosen(id)) consent[id] = chosen(id);
   clips = shuffle([...PAGE.shared, ...PAGE.sets[set]]).map((id, k, all) => {
     const speed = k < all.length / 2 ? "normal" : "fast";     // the fast half comes last
     return {name: `${id}_${speed}`, id, speed};
@@ -389,7 +390,7 @@ $("another").onclick = () => $("consent").requestSubmit();      // the same pers
 $("language").onclick = () => setLanguage(lang === "ar" ? "en" : "ar");
 addEventListener("beforeunload", e => { if (!saved) e.preventDefault(); });
 
-["microphone", "sex"].forEach(choices);
+["microphone", "sex", "age"].forEach(choices);
 $("draft").hidden = T.arabic_checked;
 $("remove").hidden = !ONLINE;
 $("name").value = remember().name || "";
