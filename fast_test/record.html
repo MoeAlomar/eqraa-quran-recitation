@@ -21,11 +21,18 @@
   audio { width:100%; }
   #note { min-height:1.5rem; }
   .bad { color:var(--rec); }
+  #consent p { margin:.9rem 0; }
+  #consent [lang=ar] { display:block; font-size:1.15rem; }
+  #consent label { display:block; margin:.7rem 0; }
+  #consent label [lang=ar] { display:inline; }
 </style>
 </head>
 <body>
 <main>
+  <section id="consent" hidden></section>
+  <div id="recorder">
   <p class="dim">Your voice stays on this computer. This page sends nothing anywhere.</p>
+  <p id="speaker" hidden></p>
   <p id="count" aria-live="polite"></p>
   <p id="how"></p>
   <div id="text" lang="ar" dir="rtl"></div>
@@ -38,6 +45,7 @@
   <audio id="play" controls></audio>
   <p id="note" role="status"></p>
   <p class="dim">Play each clip back before you move on. If you didn't clearly say the sound it asks for, record it again. Unsaved clips are lost if you close the page.</p>
+  </div>
   <p class="dim">Quran text: <a href="https://tanzil.net">Tanzil Project</a>, Uthmani 1.1, CC BY 3.0, unchanged.</p>
 </main>
 <script>
@@ -249,6 +257,7 @@ const PAGE = {
 const CLIPS = PAGE.clips;           // [{name, how, text, green}]
 const takes = new Map();            // clip name -> WAV bytes
 let at = 0, live = null, saved = true, busy = false;
+let consent = null;                 // what goes in consent.json, on the page for volunteers only
 const $ = id => document.getElementById(id);
 
 function show() {
@@ -285,6 +294,11 @@ async function start() {
   // Turn off the browser's clean-up filters, because they change the sound.
   const stream = await navigator.mediaDevices.getUserMedia({audio:{
     channelCount:1, echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
+  if (consent) {                    // what the browser really did. Never the device name: it can hold a person's name.
+    const {noiseSuppression, echoCancellation, autoGainControl, sampleRate} = stream.getAudioTracks()[0].getSettings();
+    const used = {noiseSuppression, echoCancellation, autoGainControl, sampleRate}, all = consent.microphone_settings;
+    if (!all.some(s => JSON.stringify(s) === JSON.stringify(used))) all.push(used);
+  }
   const ctx = new AudioContext(), parts = [];
   try {
     // A data: address, because blob: addresses are refused when the page is a local file.
@@ -351,6 +365,47 @@ function zip(files) {               // plain zip with no compression
   end.setUint32(12, size, true); end.setUint32(16, pos, true);
   return new Blob([...body, ...dir, end.buffer], {type:"application/zip"});
 }
+// Volunteers read and tick the consent text before they can record.
+function askConsent(t) {
+  const both = (tag, x) => {        // one element with the Arabic above the English
+    const e = document.createElement(tag), ar = document.createElement("span"), en = document.createElement("span");
+    ar.lang = "ar"; ar.dir = "rtl"; ar.textContent = x.ar; en.textContent = x.en;
+    e.append(ar, en);
+    return e;
+  };
+  const input = (type, x, value, name) => {
+    const label = both("label", x), i = document.createElement("input");
+    i.type = type; i.name = name || ""; i.value = value; i.checked = value === "";
+    label.prepend(i, " ");
+    label.lastChild.before(" / ");
+    return [label, i];
+  };
+  const [agreeRow, agree] = input("checkbox", t.agree, "yes"), [adultRow, adult] = input("checkbox", t.adult, "yes");
+  const sex = ["man", "woman", ""].map(v => input("radio", t.sex[v], v, "sex"));
+  const mics = Object.entries(t.microphone.choices).map(([v, x]) => input("radio", x, v, "microphone"));
+  const go = both("button", t.start), box = $("consent");
+  if (!t.arabic_checked) {
+    const draft = document.createElement("p");
+    draft.className = "bad"; draft.id = "draft";
+    draft.textContent = "Draft: Moe has not checked the Arabic text yet. Don't share this page.";
+    box.append(draft);
+  }
+  box.append(...t.points.map(p => both("p", p)), agreeRow, adultRow, both("p", t.sex), ...sex.map(s => s[0]),
+    both("p", t.noise), both("p", t.microphone), ...mics.map(m => m[0]), go);
+  agree.id = "agree"; adult.id = "adult"; go.id = "go"; go.disabled = true;
+  box.onchange = () => { go.disabled = !(agree.checked && adult.checked && mics.some(m => m[1].checked)); };
+  go.onclick = () => {
+    const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // 32, without the look-alikes I O 0 1
+    const code = [...crypto.getRandomValues(new Uint8Array(6))].map(x => letters[x % 32]).join("");
+    consent = {code, date: new Date().toLocaleDateString("en-CA"), consent_text_version: t.version, adult: true,
+      microphone: mics.find(m => m[1].checked)[1].value, microphone_settings: []};
+    const chosen = sex.find(s => s[1].checked)[1].value;
+    if (chosen) consent.sex = chosen;
+    $("speaker").textContent = `Speaker code / رمز المشارك: ${code}`;
+    $("speaker").hidden = false; $("recorder").hidden = false; box.hidden = true;
+  };
+  box.hidden = false; $("recorder").hidden = true;
+}
 $("rec").onclick = async () => {
   busy = true; buttons(); note("");
   try { if (live) await stop(); else { await start(); note("Recording…"); } }
@@ -361,14 +416,16 @@ $("back").onclick = () => { at--; note(""); show(); };
 $("next").onclick = () => { at++; note(""); show(); };
 $("save").onclick = () => {
   const files = [...takes].map(([n, d]) => [`${n}.wav`, d]);
+  if (consent) files.unshift(["consent.json", new TextEncoder().encode(JSON.stringify(consent, null, 1) + "\n")]);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(zip(files));
-  a.download = PAGE.zip; a.click();
+  a.download = consent ? PAGE.zip.replace(".zip", `_${consent.code}.zip`) : PAGE.zip; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   saved = true;
   note(`Saved ${takes.size} of ${CLIPS.length} clips to your Downloads folder.`);
 };
 addEventListener("beforeunload", e => { if (!saved) e.preventDefault(); });
+if (PAGE.consent) askConsent(PAGE.consent);
 show();
 </script>
 </body>
