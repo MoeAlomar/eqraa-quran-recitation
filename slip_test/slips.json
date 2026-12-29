@@ -15,5 +15,6 @@
  {"id": "s14", "ayah": "f10", "word": 3, "kind": "no mistake", "how": "No mistake here. Stop after the green word, breathe, then recite the whole ayah from the start:"},
  {"id": "s15", "ayah": "f08", "word": 3, "kind": "no mistake", "how": "No mistake here. Stop after the green word, say that word again, then finish the ayah:"},
  {"id": "s16", "ayah": "f09", "word": 4, "kind": "no mistake", "how": "No mistake here. Start from the green word, and finish the ayah:"},
- {"id": "s17", "ayah": "f07", "word": 1, "kind": "no mistake", "how": "No mistake here. Stay silent for about 3 seconds after the green word, then finish the ayah:"}
+ {"id": "s17", "ayah": "f07", "word": 1, "kind": "no mistake", "how": "No mistake here. Stay silent for about 3 seconds after the green word, then finish the ayah:"},
+ {"id": "s18", "ayah": "f14", "word": 5, "kind": "forgotten", "how": "Say the green word, then jump straight to the last word of the ayah:"}
 ]
