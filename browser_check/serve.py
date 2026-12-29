@@ -34,8 +34,12 @@ class Handler(SimpleHTTPRequestHandler):
 Handler.extensions_map = {**Handler.extensions_map, ".js": "text/javascript", ".wasm": "application/wasm",
                           "": "text/plain; charset=utf-8"}
 
-if __name__ == "__main__":
+def check_model():
     if hashlib.sha256((MODEL / "fastconformer_streaming_int8.tflite").read_bytes()).hexdigest() != WEIGHTS:
         raise SystemExit("The model file is not the version we pinned.")
+
+
+if __name__ == "__main__":
+    check_model()
     print(f"http://localhost:{PORT}  (Ctrl+C to stop)", flush=True)
     ThreadingHTTPServer(("127.0.0.1", PORT), partial(Handler, directory=str(HERE))).serve_forever()
