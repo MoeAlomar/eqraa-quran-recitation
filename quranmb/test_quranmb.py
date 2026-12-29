@@ -14,10 +14,12 @@ sys.path.insert(0, str(Path(__file__).parent))
 import listen_or_guess
 from against_expected import merged, nearest, paused
 from listen_or_guess import all_sounds, align, challenge_counts, errors, f1, kind, spelled
+from marks import mark, word_of_each
 from match import consonants, same
 from prepare import mono
 from symbols import CANT_TELL, INVENTORY, from_muaalem, from_spelling
 from way2 import positions, truth
+from compare import CONSONANTS, Vocab, expected_sounds  # noqa: E402  (way2 adds its folder)
 
 A, U, I = "\u064e", "\u064f", "\u0650"
 
@@ -189,6 +191,18 @@ class Checker(unittest.TestCase):
     def test_a_sound_that_only_one_side_has(self):
         rows = positions("b a t u".split(), "b a t u".split(), list("bh"))     # t in the text, h when stopping
         self.assertEqual([r[0] for r in rows], [0])
+
+
+class Marks(unittest.TestCase):
+    def test_the_rule(self):
+        self.assertEqual([mark(a, b) for a in ("flag", "correct") for b in ("flag", "unsure", "correct")],
+                         ["red", "yellow", "nothing", "red", "nothing", "nothing"])
+
+    def test_words(self):
+        vocab = Vocab(["", *CONSONANTS, A, I, "ا"], 0)
+        for text, words in ((f"ب{A}د ك{A}اا", [0, 0, 1]), (f"م{I}ن نن{A}", [0, 0]), (f"ب{A}ب د", [0, 0, 1])):
+            self.assertEqual(word_of_each(text, vocab), words)
+            self.assertEqual(len(words), len(expected_sounds(text, vocab).judged))
 
 
 class Files(unittest.TestCase):
