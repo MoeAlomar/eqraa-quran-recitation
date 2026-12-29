@@ -2,6 +2,7 @@
 
     python collect/fetch.py ubuntu@SERVER            copies to recordings/volunteers
     python collect/fetch.py ubuntu@SERVER --clear    also removes them from the server afterwards
+    python collect/fetch.py --tar recordings.tar     the same from a file made by `host.sh pack`, for servers without SSH
 
 Run it often, at least once a week: it is also how a deletion reaches this computer.
 """
@@ -46,12 +47,16 @@ def unpack(tar_bytes, folder):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("host")
+    ap.add_argument("host", nargs="?")
+    ap.add_argument("--tar", type=Path)
     ap.add_argument("--key", type=Path, help="the SSH key file, if ssh doesn't find it by itself")
     ap.add_argument("--to", type=Path, default=HERE / "recordings/volunteers")
     ap.add_argument("--clear", action="store_true")
     args = ap.parse_args()
-    got, deleted = unpack(ssh(args.host, args.key, f"sudo tar -C {REMOTE} -cf - --exclude='.part-*' ."), args.to)
+    if bool(args.host) == bool(args.tar) or args.tar and args.clear:
+        ap.error("Give either a server or --tar. --clear needs a server.")
+    data = args.tar.read_bytes() if args.tar else ssh(args.host, args.key, f"sudo tar -C {REMOTE} -cf - --exclude='.part-*' .")
+    got, deleted = unpack(data, args.to)
     print(f"{len(got)} recordings copied to {args.to}. {len(deleted)} deletions applied.")
     if args.clear and got:
         # Remove a file only if it is still the one we copied: someone may have sent more clips since.

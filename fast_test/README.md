@@ -63,10 +63,10 @@ Few errors on correct ayat isn't enough to choose a model: one that corrects mis
 
 `record_others.html` works on phones and computers, in Arabic and English. [collect/](../collect/README.md) puts it online and receives the recordings. Opened as a file, the same page saves a zip instead of sending it.
 
-- **Each person reads 12 ayat, each at two speeds:** 4 that everyone reads, to compare people, and one set of 8. A link ending in `#3` gives set 3. Without it, the page picks a set by chance.
+- **Each visit is one set of 8 ayat, 4 at the usual speed and 4 fast.** The page remembers on the device which sets were sent, and gives another one next time. A link ending in `#3` gives set 3. Without it, the page picks a set by chance.
 - **Sets 1 to 6 are for training.** They hold 48 new ayat from 48 surahs, chosen by `pick_ayat.py` so that every set has ض ظ ص س ع. More different ayat means the model can't do well by remembering a few.
-- **Sets 7 and 8 are for testing only.** With the 4 shared ayat they are the same 20 ayat as above, so results can be compared. Never train on these 20.
-- **A person is a training voice or a testing voice, never both.**
+- **Sets 7 and 8 are for testing only.** They are 16 of the 20 ayat above, so results can be compared. Never train on these 20.
+- **A person is a training voice or a testing voice, never both.** `person` in consent.json is the same for every visit from one device. People write a name or a nickname, so also look for the same name on two devices.
 - **No recording without agreeing to the policy.** The server checks this too.
 - **A clip shows what we asked for, not what was said.** Someone must listen before a clip is used as a training label.
 

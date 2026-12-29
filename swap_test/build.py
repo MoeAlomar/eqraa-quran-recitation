@@ -116,7 +116,7 @@ def write_volunteer_page(items):
     """One page for everyone. It holds all the sets and shows each person one of them."""
     plan = read(FAST / "volunteer_ayat.json")
     html = fill(FAST / "volunteers.html", text=read(FAST / "volunteer_text.json"), sets=plan["sets"],
-                shared=plan["shared"], ayat={i["id"]: i["text"] for i in items})
+                shared=plan["shared"], test_sets=plan["test_sets"], ayat={i["id"]: i["text"] for i in items})
     # The fonts go inside the page, so it asks the network for nothing and every phone shows the same letters.
     for font in sorted((FAST / "fonts").glob("*.woff2")):
         name = f"/*FONT {font.stem}*/"

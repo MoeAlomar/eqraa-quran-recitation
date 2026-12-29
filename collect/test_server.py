@@ -27,7 +27,7 @@ class Receiver(unittest.TestCase):
         import server
         self.s = importlib.reload(server)
         self.web = TestClient(self.s.app)
-        self.consent = {"code": "ABCDEFGH", "set": "3", "agreed": True, "consent_text_version": self.s.TEXT["version"]}
+        self.consent = {"code": "ABCDEFGH", "person": "PPPPPPPP", "name": "x", "set": "3", "agreed": True, "consent_text_version": self.s.TEXT["version"]}
         self.clip = f"{self.s.PLAN['sets']['3'][0]}_normal.wav"
 
     def tearDown(self):
@@ -67,7 +67,8 @@ class Receiver(unittest.TestCase):
             "nobody agreed": self.zip(agreed=False), "agreed is a word": self.zip(agreed="yes"),
             "set is a list": self.zip(set=["3"]), "no code": self.zip(code=None),
             "long microphone name": self.zip(microphone_other="x" * 61),
-            "extra field": self.zip(name="someone"),
+            "extra field": self.zip(phone="1"), "no name": self.zip(name=" "), "long name": self.zip(name="x" * 41),
+            "bad person": self.zip(person="x"),
         }
         for why, data in bad.items():
             self.assertEqual(self.send(data), 422, why)

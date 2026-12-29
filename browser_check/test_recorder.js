@@ -68,9 +68,12 @@ let sent = 0;
 await open("#3");
 await shot("1-consent-ar");
 assert.equal(await ready(), false);
+await page.fill("#name", " ");
 await page.check("input[value='wired headset']", { force: true });
 assert.equal(await ready(), false);                       // nobody has agreed yet
 await page.check("#agree");
+assert.equal(await ready(), false);                       // a name or nickname is needed too
+await page.fill("#name", "Test name");
 assert.equal(await ready(), true);
 await page.check("input[value=woman]", { force: true });
 await page.click("#go");
@@ -90,11 +93,11 @@ for (const i of clips.keys()) {
 const all = await finished();
 await shot("5-send-ar");
 assert.match(all.name, /^eqraa_set3_[A-HJ-NP-Z2-9]{8}\.zip$/);
-assert.equal(clips.length, 24);
+assert.equal(clips.length, 8);
 assert.deepEqual(Object.keys(all.files), ["consent.json", ...clips.map(c => `${c.name}.wav`)]);
 const plan = JSON.parse(fs.readFileSync(new URL("../fast_test/volunteer_ayat.json", import.meta.url)));
 assert.deepEqual([...new Set(clips.map(c => c.id))].sort(), [...plan.shared, ...plan.sets[3]].sort());
-assert.deepEqual(Object.keys(all.consent), ["code", "set", "date", "consent_text_version", "language", "agreed", "microphone", "microphone_settings", "sex"]);
+assert.deepEqual(Object.keys(all.consent), ["code", "person", "name", "set", "date", "consent_text_version", "language", "agreed", "microphone", "microphone_settings", "sex"]);
 assert.deepEqual([all.consent.set, all.consent.agreed, all.consent.sex, all.consent.microphone], ["3", true, "woman", "wired headset"]);
 assert.match(all.consent.date, /^\d{4}-\d\d-\d\d$/);
 assert.equal(all.consent.microphone_settings.length, 1);  // the same for every clip, and no device name
@@ -103,10 +106,23 @@ const wav = all.files[`${clips[0].name}.wav`];
 assert.equal(wav.readUInt32LE(24), 16000);
 assert.ok(wav.length > 32000);
 
+if (server) {                                             // the same person gets other ayat, but stays a training voice
+  await shot("5b-sent-ar");
+  await page.click("#another");
+  const next = await page.evaluate(() => consent);
+  assert.equal(next.person, all.consent.person);
+  assert.notEqual(next.code, all.consent.code);
+  assert.ok("12456".includes(next.set), next.set);
+  assert.equal(await page.evaluate(() => takes.size + at), 0);
+  await page.reload();
+  assert.equal(await page.inputValue("#name"), "Test name");
+}
+
 // 2. Someone in English stops after two clips.
 await open();
 await page.click("#language");
 assert.equal(await page.isVisible("#other"), false);
+await page.fill("#name", "Someone");
 await page.check("#agree");
 assert.equal(await ready(), false);                       // the microphone question needs an answer too
 await page.check("input[name=microphone][value=other]", { force: true });
