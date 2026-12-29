@@ -19,8 +19,9 @@ NAME = re.compile(r"recordings/([A-HJ-NP-Z2-9]{8})\.zip")
 REMOTE = "/srv/eqraa/data"
 
 
-def ssh(host, command, data=None):
-    return subprocess.run(["ssh", host, command], input=data, stdout=subprocess.PIPE, check=True).stdout
+def ssh(host, key, command, data=None):
+    options = ["-i", str(key)] if key else []
+    return subprocess.run(["ssh", *options, host, command], input=data, stdout=subprocess.PIPE, check=True).stdout
 
 
 def unpack(tar_bytes, folder):
@@ -46,15 +47,16 @@ def unpack(tar_bytes, folder):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("host")
+    ap.add_argument("--key", type=Path, help="the SSH key file, if ssh doesn't find it by itself")
     ap.add_argument("--to", type=Path, default=HERE / "recordings/volunteers")
     ap.add_argument("--clear", action="store_true")
     args = ap.parse_args()
-    got, deleted = unpack(ssh(args.host, f"sudo tar -C {REMOTE} -cf - --exclude='.part-*' ."), args.to)
+    got, deleted = unpack(ssh(args.host, args.key, f"sudo tar -C {REMOTE} -cf - --exclude='.part-*' ."), args.to)
     print(f"{len(got)} recordings copied to {args.to}. {len(deleted)} deletions applied.")
     if args.clear and got:
         # Remove a file only if it is still the one we copied: someone may have sent more clips since.
         lines = "".join(f"{sha}  {code}.zip\n" for code, sha in got.items()).encode()
-        ssh(args.host, f"cd {REMOTE} && sudo sh -c 'cd recordings && while read -r sha name; do "
+        ssh(args.host, args.key, f"cd {REMOTE} && sudo sh -c 'cd recordings && while read -r sha name; do "
                        "echo \"$sha  $name\" | sha256sum -c --status && rm -- \"$name\"; done; true'", lines)
         print("Removed them from the server.")
 

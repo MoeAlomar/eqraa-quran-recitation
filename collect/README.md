@@ -30,6 +30,8 @@ sudo docker compose -f collect/compose.yaml up -d --build
 python collect/fetch.py ubuntu@record.example.com
 ```
 
+If your SSH key isn't in the usual place, add `--key PATH`.
+
 To update: `git pull`, then the last command of step 2 again.
 
 ## Rules we keep
