@@ -12,8 +12,9 @@ model:      b a S a d a  -> said      it listened
             b a z a d a  -> other
 ```
 
-**Status: both models have run on all 1,642 clips, but nothing is scored yet.** The experts' labels
-(`labels_test.csv`) need a Hugging Face sign-in. These rules and the code of `symbols.py` and `listen_or_guess.py` were
+**Status: scored.** Both models ran on all 1,642 clips. The scores stay outside git, like the experts' labels
+(`labels_test.csv`), which need a Hugging Face sign-in. The check in rule 6 passed, and the challenge's own scorer gave
+the same F1 and PER. These rules and the code of `symbols.py` and `listen_or_guess.py` were
 written before any model was run, so that no score could influence them. `against_expected.py` needs no labels. It only
 describes how the output differs from the expected sounds, so it can't show guessing.
 
