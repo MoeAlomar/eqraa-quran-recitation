@@ -6,5 +6,6 @@ Status: early testing. Nothing here is a replacement for a qualified teacher.
 
 - [Letter-swap test](swap_test/README.md): do existing models notice ض/ظ and ص/س swaps, or hide them?
 - [Fast recitation test](fast_test/README.md): how many false alarms does correct but fast recitation cause?
+- [Browser check](browser_check/README.md): does the model run inside a web page, with nothing sent anywhere?
 
 Quran text: [Tanzil Project](https://tanzil.net), Uthmani 1.1, CC BY 3.0, used unchanged.

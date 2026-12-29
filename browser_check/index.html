@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Browser check</title>
+<style>
+  body { font:17px/1.5 system-ui, sans-serif; max-width:52rem; margin:0 auto; padding:1.5rem 1rem; color-scheme:light dark; }
+  table { border-collapse:collapse; width:100%; } td, th { border-bottom:1px solid #8886; padding:.4rem; text-align:start; }
+  td:last-child { font-size:1.3rem; } .notice { border:1px solid #8886; border-radius:.5rem; padding:.2rem 1rem; }
+</style>
+<script type="importmap">{"imports": {
+  "@litertjs/core": "/node_modules/@litertjs/core/dist/index.js",
+  "@litertjs/wasm-utils": "/node_modules/@litertjs/wasm-utils/dist/index.js"}}</script>
+</head>
+<body>
+<h1>Does the model run in this browser?</h1>
+<div class="notice">
+  <p>This Quranic Teacher is an artificial-intelligence model that may make mistakes. It is intended for assistance only and must not be relied upon. It is not a replacement for a proficient, authorized teacher, because the Quran is only received through oral transmission (mushafahah).</p>
+  <p lang="ar" dir="rtl">هذا المعلّم القرآني نموذج ذكاء اصطناعي قد يخطئ؛ فهو للإعانة فقط ولا يُعتمد عليه، وليس بديلاً عن معلّمٍ مُتقِنٍ مُجاز؛ لأنّ القرآن لا يُؤخذ إلا بالمشافهة.</p>
+</div>
+<p>Pick recordings from <code>record.html</code>. They are read inside this page and sent nowhere. This is a technical check: it shows the raw sounds the model hears, and judges nothing.</p>
+<p><input id="files" type="file" accept=".wav" multiple disabled></p>
+<p id="status" role="status">Loading the model…</p>
+<table><thead><tr><th>Clip</th><th>Length</th><th>Computing, per second of audio</th><th>Sounds heard</th></tr></thead>
+<tbody id="rows"></tbody></table>
+<p>Model: <a href="https://huggingface.co/obadx/muaalem-fastconformer-base-v1">muaalem-fastconformer-base-v1</a> by obadx, unchanged, under the <a href="/model/LICENSE">Quran Muaalem License 1.1</a> (<a href="/model/NOTICE">notice</a>). Runtime: LiteRT.js, Apache-2.0.</p>
+<script type="module">
+import { load, listen, readWav } from "./engine.js";
+const $ = id => document.getElementById(id), say = t => $("status").textContent = t;
+const threads = Number(new URLSearchParams(location.search).get("threads") || 1);
+window.results = new Map();                   // clip -> result, read by measure.js
+
+// From here on the browser itself refuses every request this page might make.
+function lockNetwork() {
+  const m = document.createElement("meta");
+  m.httpEquiv = "Content-Security-Policy";
+  m.content = "default-src 'none'; form-action 'none'";
+  document.head.append(m);
+}
+try {
+  const start = performance.now();
+  await load(threads);
+  await listen(new Float32Array(16000));      // the first run is slower, so do it now
+  window.loadMs = performance.now() - start;
+  lockNetwork();
+  $("files").disabled = false;
+  say(`Ready in ${(window.loadMs / 1000).toFixed(1)} s, with ${threads} thread(s). The network is now off for this page.`);
+} catch (e) { window.failed = e.message; say(`It did not load: ${e.message}`); }
+
+$("files").onchange = async () => {
+  $("files").disabled = true;
+  for (const f of $("files").files) {
+    const row = $("rows").insertRow();
+    row.insertCell().textContent = f.name;
+    try {
+      const audio = readWav(await f.arrayBuffer()), seconds = audio.length / 16000, start = performance.now();
+      const r = await listen(audio);
+      r.msPerSecond = (performance.now() - start) / seconds;
+      window.results.set(f.name, r);
+      for (const t of [`${seconds.toFixed(1)} s`, `${r.msPerSecond.toFixed(0)} ms`, r.text]) row.insertCell().textContent = t;
+      Object.assign(row.lastChild, { lang: "ar", dir: "rtl" });
+    } catch (e) { row.insertCell().textContent = e.message; }
+  }
+  $("files").value = "";
+  $("files").disabled = false;
+};
+</script>
+</body>
+</html>

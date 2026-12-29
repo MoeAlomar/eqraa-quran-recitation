@@ -11,3 +11,6 @@ models/
 # What models heard, from fast_test/run_*.py
 scores_*/
 *.npy
+
+# Browser check: the runtime it downloads
+node_modules/
