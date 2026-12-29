@@ -6,12 +6,15 @@ import random
 import sys
 import tempfile
 import unittest
+import wave
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parent))
 import listen_or_guess
+from against_expected import merged, nearest, paused
 from listen_or_guess import all_sounds, align, challenge_counts, errors, f1, kind, spelled
+from prepare import mono
 from symbols import CANT_TELL, INVENTORY, from_muaalem, from_spelling
 
 A, U, I = "\u064e", "\u064f", "\u0650"
@@ -125,6 +128,37 @@ class Challenge(unittest.TestCase):
     def test_ties_fall_like_the_challenge(self):
         self.assertEqual(align(["a"], ["a", "a"]), [(None, "a"), ("a", "a")])
         self.assertEqual(align(["a", "b"], ["c"]), [("a", None), ("b", "c")])
+
+
+class Wavs(unittest.TestCase):
+    def wav(self, channels, rate, *samples):
+        out = io.BytesIO()
+        with wave.open(out, "wb") as f:
+            f.setparams((channels, 2, rate, 0, "NONE", ""))
+            f.writeframes(b"".join(s.to_bytes(2, "little", signed=True) for s in samples))
+        return out.getvalue()
+
+    def test_two_channels_are_averaged(self):
+        self.assertEqual(mono(self.wav(2, 16000, 100, 300, -8, -4)).tolist(), [200, -6])
+        self.assertEqual(mono(self.wav(1, 16000, 5, -7)).tolist(), [5, -7])
+
+    def test_another_rate_is_refused(self):
+        self.assertRaises(ValueError, mono, self.wav(1, 44100, 1))
+
+
+class Unfair(unittest.TestCase):
+    def test_joining(self):
+        self.assertEqual(merged("m a n y a b".split()), "m a yy a b".split())
+        self.assertEqual(merged("m i n y a b".split()), "m ii y a b".split())
+        self.assertEqual(merged("m i n b a k u l r a".split()), "m i m b a k u rr a".split())
+        self.assertEqual(merged("k a m m a l n a n t a a".split()), "k a mm a l n a n t a a".split())
+
+    def test_stopping(self):
+        self.assertEqual(paused("b a d a n".split()), "b a d aa".split())
+        self.assertEqual(paused("b a d u n".split()), "b a d".split())
+        self.assertEqual(paused("b a d i".split()), "b a d".split())
+        self.assertEqual(paused("b a d ii".split()), "b a d ii".split())
+        self.assertEqual(nearest(["b a d i".split(), "b a d".split()], "b a t".split()), "b a d".split())
 
 
 class Files(unittest.TestCase):
