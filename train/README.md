@@ -69,3 +69,19 @@ No ayah from our tests, nor 5:109, is trained on from any voice.
 | Dev reciters, 1.3x by computer | 438 of 2,739 | 193 of 2,739 |
 
 Swapped letters caught in our test: 11 of 20 with both. So the model learned the computer's speed-up, and that did not carry over to a person reciting fast. We keep the untouched model. More of the same data is unlikely to help; ordinary voices with checked labels are the next thing to try.
+
+## Second run (2026-12-29): learning rate 10 times higher
+
+The same data, seed and steps, with 0.0002 instead of 0.00002. Final version of each run:
+
+| | Untouched | 0.00002 | 0.0002 |
+|---|---|---|---|
+| Training loss, last 250 steps | – | 0.049 | 0.030 |
+| Goal (lower is better) | 0.1083 | 0.0685 | 0.0661 |
+| Dev reciters, 1.3x: wrong sounds, of 6,932 | 305 | 101 | 85 |
+| Ordinary reciter, normal: unsure, of 432 | 21 | 22 | 29 |
+| Ordinary reciter, fast: unsure, of 432 | 21 | 22 | 34 |
+| Ordinary reciter, normal: flagged by way 1, of 432 | 6 | 7 | 11 |
+| Ordinary reciter, fast: flagged by way 1, of 432 | 11 | 11 | 14 |
+
+Way 2 flagged one sound at each speed with all three. Swaps caught (way 2): 11, 11 and 10 of 20. The higher rate fits our training material better and the real voice worse. One voice and one run per rate, so this is a hint, not proof.
