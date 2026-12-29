@@ -12,8 +12,10 @@ model:      b a S a d a  -> said      it listened
             b a z a d a  -> other
 ```
 
-**Status: no model has been run on it.** The experts' labels (`labels_test.csv`) need a Hugging Face sign-in.
-These rules and the code were written first, so that no score could influence them.
+**Status: both models have run on all 1,642 clips, but nothing is scored yet.** The experts' labels
+(`labels_test.csv`) need a Hugging Face sign-in. These rules and the code of `symbols.py` and `listen_or_guess.py` were
+written before any model was run, so that no score could influence them. `against_expected.py` needs no labels. It only
+describes how the output differs from the expected sounds, so it can't show guessing.
 
 ## Rules
 
@@ -49,5 +51,9 @@ models that were trained on the challenge's own symbols.
 
 ```
 python -m unittest discover -s quranmb
+python quranmb/prepare.py recordings/quranmb
+python fast_test/run_fastconformer.py recordings/quranmb/clips recordings/quranmb/muaalem
+node swap_test/run_tinyasr.js recordings/quranmb/clips recordings/quranmb/tinyasr
+python quranmb/against_expected.py references.csv muaalem.csv
 python quranmb/listen_or_guess.py references.csv labels_test.csv muaalem.csv tinyasr.csv
 ```
