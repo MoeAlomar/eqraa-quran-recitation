@@ -8,13 +8,22 @@ async function openMic(hear) {      // hear(samples) is called for every small p
   const stream = await navigator.mediaDevices.getUserMedia({audio:{
     channelCount:1, echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
   const ctx = new AudioContext(), parts = [];
+  let arrived;
+  const sound = new Promise(r => { arrived = r; });
   try {
     // A data: address, because blob: addresses are refused when the page is a local file.
     await ctx.audioWorklet.addModule("data:text/javascript," + encodeURIComponent(WORKLET));
     const tap = new AudioWorkletNode(ctx, "tap");
-    tap.port.onmessage = e => { parts.push(e.data); if (hear) hear(e.data); };
+    tap.port.onmessage = e => {
+      parts.push(e.data);
+      if (hear) hear(e.data);
+      if (e.data.some(x => x)) arrived();
+    };
     ctx.createMediaStreamSource(stream).connect(tap).connect(ctx.destination);
     await ctx.resume();             // some phones start it paused
+    // A microphone can need almost half a second to wake up. Until then the page must not say "recording",
+    // or the first letter is lost. After 3 seconds we go on, and closeMic reports a silent clip.
+    await Promise.race([sound, new Promise(r => setTimeout(r, 3000))]);
   } catch (e) { stream.getTracks().forEach(t => t.stop()); ctx.close(); throw e; }
   return {stream, ctx, parts};
 }

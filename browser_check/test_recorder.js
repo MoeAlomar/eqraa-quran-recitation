@@ -22,9 +22,14 @@ async function open(hash = "") {
 }
 const shot = name => shots && page.screenshot({ path: path.join(shots, `${name}.png`), fullPage: true });
 const ready = () => page.isEnabled("#go");
+// The page may say it is recording only when sound really arrives, or a quick reciter loses the first letter.
+async function recording() {
+  const heard = await page.waitForFunction(() => live && !busy && { sound: live.parts.some(p => p.some(x => x)) });
+  assert.ok((await heard.jsonValue()).sound, "it says recording, but no sound has arrived yet");
+}
 async function record() {
   await page.click("#rec");
-  await page.waitForFunction(() => live && !busy);
+  await recording();
   await page.waitForTimeout(1200);
   await page.click("#rec");
   await page.waitForFunction(() => !live && !busy);
@@ -57,7 +62,7 @@ const clips = await page.evaluate(() => clips);
 for (const i of clips.keys()) {
   assert.equal(await page.textContent("#text"), await page.evaluate(id => PAGE.ayat[id], clips[i].id));
   await page.click("#rec");
-  await page.waitForFunction(() => live && !busy);
+  await recording();
   await page.waitForTimeout(1100);
   if (i === 5) await shot("3-recording-ar");
   await page.click("#rec");
