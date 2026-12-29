@@ -1,6 +1,6 @@
 """Receives recordings from the volunteers' page. It shows the page, takes one zip per person, and deletes on request.
 
-There is no way to list or download recordings over the web. Moe gets them with fetch.py, over SSH.
+There is no way to list or download recordings over the web. The owner gets them with fetch.py, over SSH.
 Run it with docker compose, see README.md.
 """
 import json
@@ -145,7 +145,7 @@ def delete(code: str, request: Request):
     if not CODE.fullmatch(code) or code not in codes("received.txt"):
         raise HTTPException(404, "We have no recording with this code.")
     (folder() / f"{code}.zip").unlink(missing_ok=True)
-    add_code("deleted.txt", code)          # fetch.py then deletes Moe's copy too
+    add_code("deleted.txt", code)          # fetch.py then deletes the owner's copy too
 
 
 @app.get("/health")

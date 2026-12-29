@@ -70,7 +70,7 @@ Few errors on correct ayat isn't enough to choose a model: one that corrects mis
 - **No recording without agreeing to the policy.** The server checks this too.
 - **A clip shows what we asked for, not what was said.** Someone must listen before a clip is used as a training label.
 
-All the words on the page are in `volunteer_text.json`. After Moe has read the Arabic, set `arabic_checked` to `true` and run `swap_test/build.py`, which removes the draft warning.
+All the words on the page are in `volunteer_text.json`. After the Arabic has been checked, set `arabic_checked` to `true` and run `swap_test/build.py`, which removes the draft warning.
 
 ## Why it is built this way
 
