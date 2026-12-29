@@ -21,5 +21,10 @@ Get the model with the command at the top of `fast_test/run_fastconformer.py`, a
 Then `python app/serve.py` opens it at http://localhost:8765, on this computer only.
 On Windows you can double-click `app\start.cmd`.
 
+## Put it online
+
+`app/host.sh` gets the app and the model on a Linux server and serves them on port 8080 (`app/Caddyfile`). The command is at its top.
+The server only hands out files; recordings never reach it. A first visit downloads about 133 MB.
+
 - `follow.js`: the rules, checked against the Python ones with `cases.json` (made-up sounds). `node --test app/test_follow.js`
 - `build.py` writes `ayat.json`: the text, unchanged, and its consonants.
