@@ -3,7 +3,7 @@
 A small server that shows the volunteers' page and receives their recordings.
 
 ```
-phone --https--> Caddy --> server.py --checks the zip--> private folder --SSH--> Moe's PC
+phone --https--> Caddy --> server.py --checks the zip--> private folder --SSH--> our PC
 ```
 
 - **Caddy** gets the https certificate and renews it. Phones allow the microphone only on https.

@@ -1,5 +1,5 @@
 {
- "version": "3",
+ "version": "4",
  "arabic_checked": false,
  "contact": "",
  "title": {"en": "Lend your recitation", "ar": "ساعدنا بتلاوتك"},
@@ -9,8 +9,8 @@
  "points": [
   {"en": "Taking part is optional. You can stop at any time.",
    "ar": "المشاركة اختيارية، ويمكنك التوقف في أي وقت."},
-  {"en": "The project is run by Moe, a computer science student. We use your recording to train and test the tool.",
-   "ar": "صاحب المشروع Moe، طالب في علوم الحاسب. نستخدم تسجيلك لتدريب الأداة واختبارها."},
+  {"en": "We use your recording to train and test the tool.",
+   "ar": "نستخدم تسجيلك لتدريب الأداة واختبارها."},
   {"en": "When you press Send, your recording goes to the project's private server. We won't publish it, but we may publish the tool that learned from it.",
    "ar": "عندما تضغط «إرسال» يُحفظ تسجيلك في خادم خاص بالمشروع. لن ننشر تسجيلك، وقد ننشر الأداة التي تعلّمت منه."},
   {"en": "We don't ask for your name, so please don't say it. With your recording we save your answers on this page, the date and the microphone's settings.",
@@ -78,8 +78,8 @@
  "send_refused": {"en": "The server didn't accept the recording. Please tell the person who sent you the link.",
                   "ar": "لم يقبل الخادم التسجيل. نرجو إبلاغ من أرسل لك الرابط."},
  "save": {"en": "Save the file", "ar": "احفظ الملف"},
- "saved": {"en": "Saved in your downloads as {f}. Now send that file to Moe. Don't close this page before you have found it.",
-           "ar": "حُفظ الملف في التنزيلات باسم {f}. أرسله الآن إلى Moe، ولا تغلق هذه الصفحة قبل أن تجده."},
+ "saved": {"en": "Saved in your downloads as {f}. Now send that file to the person who gave you this page. Don't close this page before you have found it.",
+           "ar": "حُفظ الملف في التنزيلات باسم {f}. أرسله الآن إلى من أعطاك هذه الصفحة، ولا تغلق هذه الصفحة قبل أن تجده."},
  "delete_open": {"en": "I took part before and want to delete my recording", "ar": "شاركت من قبل وأريد حذف تسجيلي"},
  "delete_label": {"en": "Your code", "ar": "رمزك"},
  "delete": {"en": "Delete my recording", "ar": "احذف تسجيلي"},
