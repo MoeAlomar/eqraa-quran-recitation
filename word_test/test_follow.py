@@ -6,7 +6,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
-from follow import alike, events, judge_written, written  # noqa: E402
+from follow import alike, clean, events, judge_written, passage, written  # noqa: E402
 
 WANT, WORD = "بتثجحخدرزصضطظل", [0, 0, 0, 1, 1, 1, 1, 2, 2, 3, 3, 3, 3, 4]      # made-up sounds, not Quran text
 
@@ -56,6 +56,17 @@ class Written(unittest.TestCase):
             self.assertEqual(sorted(set(word)), list(range(len(i["text"].split()))))
             self.assertEqual((word, len(want)), (sorted(word), len(word)))
             self.assertEqual(marks(want, want, word), (set(), []))
+
+
+    def test_part_of_an_ayah(self):
+        whole = json.loads((HERE.parent / "fast_test/items.json").read_text(encoding="utf-8"))[1]
+        t = {"sura": int(whole["sura"]), "aya": int(whole["aya"]), "from_word": 1, "to_word": 4}
+        self.assertEqual(passage(t), " ".join(whole["text"].split()[1:4]))
+
+    def test_clean_words(self):
+        said = ["b", "a", "t", "a", "j", "a", "d", "a"]
+        self.assertEqual(clean((said, said), "بتجد", [0, 0, 1, 2]), {0: 2, 1: 1, 2: 1})
+        self.assertEqual(clean((said, [*said[:2], "d", *said[3:]]), "بتجد", [0, 0, 1, 2]), {1: 1, 2: 1})
 
 
 class Events(unittest.TestCase):

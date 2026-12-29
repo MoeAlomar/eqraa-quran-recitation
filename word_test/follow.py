@@ -22,6 +22,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / d) for d in ("word_test", "quranmb", "fast_test", "swap_test")]
 from compare import CONSONANTS, Vocab, load_clips  # noqa: E402
 from listen_or_guess import rate, read  # noqa: E402
+from symbols import CONSONANT  # noqa: E402
+from way2 import positions, truth  # noqa: E402
 from words import ADDED, expected, heard, judge, letters  # noqa: E402
 
 JUMP = ADDED + 1.5     # the price of going back or starting late. Lower, and an added word that is almost like the
@@ -179,22 +181,37 @@ def alike(want, word, f, wrong):
     return any(without(f) == without(w) for w in wrong)
 
 
+def passage(t):
+    """QuranMB clips are often part of an ayah. The words come from the package's own copy, unchanged."""
+    from quran_transcript import Aya
+    return " ".join(Aya(t["sura"], t["aya"]).get().uthmani.split()[t["from_word"]:t["to_word"]])
+
+
+def clean(spoken, want, word):
+    """Words whose judged consonants were all said correctly, by the experts' labels, and how many consonants they have."""
+    pairs = positions(*spoken, [CONSONANT[c] for c in want])
+    bad = {word[n] for n, x, y, *_ in pairs if truth(x, y) != "right"}
+    return {w: word.count(w) for w in {word[n] for n, *_ in pairs} - bad}
+
+
 def score(job):
-    group, clip, text, folder, seed, perfect = job
+    group, clip, text, folder, seed, spoken, perfect = job
     vocab = Vocab(**json.loads((folder / "vocab.json").read_text(encoding="utf-8")))
-    want, word = written(text["text"], text["sounds"])
+    want, word = written(text.get("text") or passage(text), text["sounds"])
     said = want if perfect else heard(np.load(folder / f"{clip}.npy"), vocab)
     old_want, old_word = expected(text["sounds"].split(), vocab)
     if old_want != want:
         raise ValueError(f"{clip}: the two rules see different consonants")
     old, new = judge(old_want, old_word, said), judge_written(want, word, said)
+    good = spoken and ([w in old[0] for w in clean(spoken, want, old_word)],
+                       [(w in new.wrong, n) for w, n in clean(spoken, want, word).items()])
     done = {}
     if not new.wrong and not new.added:
         for name, (changed, right) in events(want, word, said, seed).items():
             m, o = judge_written(want, word, changed), judge(old_want, old_word, changed)
             hit = bool(m.wrong & right) or any(alike(want, word, f, m.wrong) for f in right)
             done[name] = (not m.wrong and not m.added, hit, not o[0] and not o[1])
-    return group, max(old_word) + 1, len(old[0]) + len(old[1]), max(word) + 1, len(new.wrong) + len(new.added), done
+    return group, max(old_word) + 1, len(old[0]) + len(old[1]), max(word) + 1, len(new.wrong) + len(new.added), done, good
 
 
 def show(group, rows):
@@ -202,6 +219,12 @@ def show(group, rows):
     for name, n, k in (("old rules", 1, 2), ("new rules", 3, 4)):
         print(f"  {name}: {sum(r[k] for r in rows)} marks on {sum(r[n] for r in rows)} words; "
               f"recordings with no mark {rate(sum(not r[k] for r in rows), len(rows))}")
+    if rows[0][6]:
+        olds, news = ([x for r in rows for x in r[6][k]] for k in (0, 1))
+        print("  words that the experts marked as correct, but we marked wrong:")
+        print(f"    old rules {rate(sum(olds), len(olds))}; new rules {rate(sum(m for m, _ in news), len(news))}")
+        for name, some in (("1 consonant", [m for m, n in news if n == 1]), ("2 or more", [m for m, n in news if n > 1])):
+            print(f"      new rules, {name}: {rate(sum(some), len(some))}")
     names = dict.fromkeys(name for r in rows for name in r[5])
     for name in names:
         got = [r[5][name] for r in rows if name in r[5]]
@@ -236,11 +259,12 @@ def main():
         for p in sorted(folder.glob("*.npy")):
             c = clips.get(p.stem)
             if c and c["kind"] in ("normal", "fast"):
-                jobs.append((f"{folder.name}, {c['kind']}", p.stem, c, folder, f"{c['sura']}:{c['aya']}", args.perfect))
+                jobs.append((f"{folder.name}, {c['kind']}", p.stem, c, folder, f"{c['sura']}:{c['aya']}", None, args.perfect))
     if args.quranmb:
         home, folder = args.quranmb
+        refs, labels = read(home / "references.csv", "ID", "Reference_phn"), read(home / "labels_test.csv", "ID", "Annotation_phn")
         for k, t in json.loads((home / "texts.json").read_text(encoding="utf-8")).items():
-            jobs.append(("QuranMB", k, t, folder, k, args.perfect))
+            jobs.append(("QuranMB", k, t, folder, k, (refs[k].split(), labels[k].split()), args.perfect))
     if jobs:
         with Pool(8) as pool:
             rows = pool.map(score, jobs, 4)
