@@ -33,6 +33,13 @@ python fast_test/run_muaalem.py recordings/fast scores_muaalem
 
 It gives one row per 40 ms instead of 20 ms. `compare.py` reads both the same way.
 
+Muaalem's author also has a smaller model that runs in a browser. The command to get it is at the top of `run_fastconformer.py`. It needs no GPU:
+
+```
+pip install ai-edge-litert==2.5.0 numpy
+python fast_test/run_fastconformer.py recordings/fast scores_fastconformer_int8
+```
+
 ## Step 3: compare the two ways
 
 ```
