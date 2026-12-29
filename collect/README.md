@@ -1,0 +1,51 @@
+# Collecting recordings
+
+A small server that shows the volunteers' page and receives their recordings.
+
+```
+phone --https--> Caddy --> server.py --checks the zip--> private folder --SSH--> Moe's PC
+```
+
+- **Caddy** gets the https certificate and renews it. Phones allow the microphone only on https.
+- **`server.py`** accepts only what our page makes: the right clip names, WAV format and lengths, and a tick on the current policy. It has no address for listing or downloading recordings.
+- **`fetch.py`** copies the recordings to the PC over SSH, and applies deletions there too.
+
+## Put it online
+
+You need a server with Docker, and a domain name whose A record points to it.
+
+1. Open ports 80 and 443. On Oracle Cloud, add both to the subnet's security list (Ingress Rules, source `0.0.0.0/0`, TCP).
+2. On the server:
+
+```
+git clone https://github.com/MoeAlomar/eqraa-quran-recitation eqraa && cd eqraa
+sudo mkdir -p /srv/eqraa/data && sudo chown 10001:10001 /srv/eqraa/data && sudo chmod 700 /srv/eqraa/data
+echo "SITE=record.example.com" > collect/.env
+sudo docker compose -f collect/compose.yaml up -d --build
+```
+
+3. Open the address on a phone, record two clips and send them. Then, on the PC:
+
+```
+python collect/fetch.py ubuntu@record.example.com
+```
+
+To update: `git pull`, then the last command of step 2 again.
+
+## Rules we keep
+
+- Run `fetch.py` at least once a week. The page promises that a deletion reaches our copy within a week.
+- Copies of `recordings/volunteers` made anywhere else, such as backups, must follow deletions too.
+- Listen before using a clip. The server checks the format, not the recitation, and anyone can open the link.
+- No internet addresses are saved. The server keeps them only in memory, for an hour, to slow down spam.
+- Everything is deleted when the project ends, and by 31 December 2027 at the latest.
+
+## Test it on one computer
+
+```
+pip install fastapi==0.170.2 uvicorn==0.58.0 httpx
+cd collect && python -m unittest
+uvicorn server:app --port 8000
+```
+
+In another window: `node browser_check/test_recorder.js . http://localhost:8000/`

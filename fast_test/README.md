@@ -61,13 +61,13 @@ Few errors on correct ayat isn't enough to choose a model: one that corrects mis
 
 ## The volunteers' page
 
-`record_others.html` works on phones and computers, in Arabic and English. Phones only allow the microphone on an `https` page, so for them it must be opened from a link, not as a file.
+`record_others.html` works on phones and computers, in Arabic and English. [collect/](../collect/README.md) puts it online and receives the recordings. Opened as a file, the same page saves a zip instead of sending it.
 
 - **Each person reads 12 ayat, each at two speeds:** 4 that everyone reads, to compare people, and one set of 8. A link ending in `#3` gives set 3. Without it, the page picks a set by chance.
 - **Sets 1 to 6 are for training.** They hold 48 new ayat from 48 surahs, chosen by `pick_ayat.py` so that every set has ض ظ ص س ع. More different ayat means the model can't do well by remembering a few.
 - **Sets 7 and 8 are for testing only.** With the 4 shared ayat they are the same 20 ayat as above, so results can be compared. Never train on these 20.
 - **A person is a training voice or a testing voice, never both.**
-- **Under 18:** a parent or guardian must agree too. `consent.json` then says `guardian_agreed`.
+- **No recording without agreeing to the policy.** The server checks this too.
 - **A clip shows what we asked for, not what was said.** Someone must listen before a clip is used as a training label.
 
 All the words on the page are in `volunteer_text.json`. After Moe has read the Arabic, set `arabic_checked` to `true` and run `swap_test/build.py`, which removes the draft warning.

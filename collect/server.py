@@ -1,0 +1,153 @@
+"""Receives recordings from the volunteers' page. It shows the page, takes one zip per person, and deletes on request.
+
+There is no way to list or download recordings over the web. Moe gets them with fetch.py, over SSH.
+Run it with docker compose, see README.md.
+"""
+import json
+import os
+import re
+import shutil
+import struct
+import tempfile
+import time
+import zipfile
+from collections import defaultdict, deque
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse
+
+FAST = Path(os.environ.get("PAGE_FOLDER", Path(__file__).resolve().parent.parent / "fast_test"))
+DATA = Path(os.environ.get("DATA_FOLDER", "data"))
+MAX_FILE = 40_000_000            # bytes in one upload. 24 clips of 20 seconds are about 15 million.
+MAX_ALL = 20_000_000_000         # bytes in the whole folder. After that, uploads stop.
+KEEP_FREE = 2_000_000_000        # the server itself needs some room
+PER_HOUR = {"upload": 30, "delete": 20}   # for one internet address. Phones often share one, so not too low.
+SECONDS = (0.3, 60)              # shortest and longest clip
+CODE = re.compile(r"[A-HJ-NP-Z2-9]{8}")
+FIELDS = {"code", "set", "date", "consent_text_version", "language", "agreed", "microphone", "microphone_settings",
+          "sex"}
+
+TEXT = json.loads((FAST / "volunteer_text.json").read_text(encoding="utf-8"))
+PLAN = json.loads((FAST / "volunteer_ayat.json").read_text(encoding="utf-8"))
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+seen = defaultdict(deque)        # times of recent requests. Only in memory: internet addresses are never saved.
+
+
+def limit(request, what):
+    now, key = time.monotonic(), (what, request.client.host)
+    for k in [k for k, times in seen.items() if not times or times[-1] < now - 3600]:
+        del seen[k]
+    times = seen[key]
+    while times and times[0] < now - 3600:
+        times.popleft()
+    if len(times) >= PER_HOUR[what]:
+        raise HTTPException(429, "Too many requests. Try again in an hour.")
+    times.append(now)
+
+
+def check_clip(data, name):
+    """Only the exact kind of WAV file the page makes: 16,000 samples a second, 1 channel, 16 bits."""
+    if len(data) < 44 or data[:4] != b"RIFF" or data[8:16] != b"WAVEfmt " or data[36:40] != b"data":
+        raise ValueError(f"{name} is not a WAV file from the page")
+    if struct.unpack("<HHIIHH", data[20:36]) != (1, 1, 16000, 32000, 2, 16) or struct.unpack("<I", data[40:44])[0] != len(data) - 44:
+        raise ValueError(f"{name} has the wrong format")
+    if not SECONDS[0] <= (len(data) - 44) / 32000 <= SECONDS[1]:
+        raise ValueError(f"{name} has the wrong length")
+
+
+def check_consent(c):
+    if not isinstance(c, dict) or not set(c) <= FIELDS or not CODE.fullmatch(str(c.get("code"))):
+        raise ValueError("consent.json is not from the page")
+    if c.get("consent_text_version") != TEXT["version"] or str(c.get("set")) not in PLAN["sets"]:
+        raise ValueError("The page is out of date. Open the link again.")
+    if c.get("agreed") is not True:
+        raise ValueError("Nobody agreed to the policy")
+    return c["code"]
+
+
+def check(path):
+    """Look inside the zip without unpacking it to disk. Returns the person's code."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            files = z.infolist()
+            names = [f.filename for f in files]
+            # The page never compresses. Refusing compression also refuses "zip bombs", small files that grow huge.
+            if any(f.compress_type != zipfile.ZIP_STORED or f.file_size != f.compress_size for f in files):
+                raise ValueError("Compressed files are not accepted")
+            if len(names) < 2 or len(names) != len(set(names)) or names[0] != "consent.json" or files[0].file_size > 10_000:
+                raise ValueError("The zip is not from the page")
+            consent = json.loads(z.read("consent.json"))
+            code = check_consent(consent)
+            allowed = {f"{i}_{speed}.wav" for i in PLAN["shared"] + PLAN["sets"][str(consent["set"])] for speed in ("normal", "fast")}
+            if not set(names[1:]) <= allowed:
+                raise ValueError("The zip holds a file we didn't ask for")
+            for name in names[1:]:
+                check_clip(z.read(name), name)
+            return code
+    except (zipfile.BadZipFile, UnicodeDecodeError, RecursionError, NotImplementedError, RuntimeError, EOFError) as e:
+        raise ValueError("The zip can't be read") from e
+
+
+def folder():
+    (DATA / "recordings").mkdir(parents=True, exist_ok=True, mode=0o700)
+    return DATA / "recordings"
+
+
+def codes(name):
+    path = DATA / name
+    return set(path.read_text().split()) if path.exists() else set()
+
+
+def add_code(name, code):
+    if code not in codes(name):
+        with (DATA / name).open("a") as f:
+            f.write(code + "\n")
+
+
+@app.get("/")
+def page():
+    return FileResponse(FAST / "record_others.html", media_type="text/html", headers={"Cache-Control": "no-cache"})
+
+
+@app.post("/upload", status_code=201)
+async def upload(request: Request):
+    limit(request, "upload")
+    if sum(f.stat().st_size for f in folder().iterdir()) > MAX_ALL or shutil.disk_usage(DATA).free < KEEP_FREE:
+        raise HTTPException(507, "There is no room left.")
+    fd, temp = tempfile.mkstemp(prefix=".part-", dir=folder())   # only its owner can read it
+    try:
+        size = 0
+        with os.fdopen(fd, "wb") as f:
+            async for part in request.stream():
+                size += len(part)
+                if size > MAX_FILE:
+                    raise HTTPException(413, "The file is too big.")
+                f.write(part)
+            f.flush()
+            os.fsync(f.fileno())
+        try:
+            code = check(temp)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        if code in codes("deleted.txt"):
+            raise HTTPException(410, "This recording was deleted.")
+        os.replace(temp, folder() / f"{code}.zip")     # the same person may add clips and send again
+        add_code("received.txt", code)
+        return {"received": True}
+    finally:
+        Path(temp).unlink(missing_ok=True)
+
+
+@app.delete("/recordings/{code}", status_code=204)
+def delete(code: str, request: Request):
+    limit(request, "delete")
+    if not CODE.fullmatch(code) or code not in codes("received.txt"):
+        raise HTTPException(404, "We have no recording with this code.")
+    (folder() / f"{code}.zip").unlink(missing_ok=True)
+    add_code("deleted.txt", code)          # fetch.py then deletes Moe's copy too
+
+
+@app.get("/health")
+def health():
+    return {"ok": True}
