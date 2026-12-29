@@ -154,6 +154,10 @@ class WholeRun(unittest.TestCase):
             log = [json.loads(line) for line in (tmp / "run/log.jsonl").read_text().splitlines()]
             self.assertLess(log[-1]["dev"]["wrong"], 0.3 * log[0]["dev"]["wrong"])
 
+            last = common.load_model(tmp / "run/last")
+            self.assertFalse(torch.equal(last.level_to_lm_head["phonemes"].weight,
+                                         common.load_model(tmp / "base").level_to_lm_head["phonemes"].weight))
+
             # The saved model gives the same answers after loading. The unused head must not change.
             saved, base = common.load_model(tmp / "run/best"), common.load_model(tmp / "base")
             _, vocab = common.load_vocab(tmp / "run/best")

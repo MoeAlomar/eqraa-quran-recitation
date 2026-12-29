@@ -4,7 +4,7 @@
     python train/train.py data/small runs/first --steps 1500     (the real first run)
 
 It measures the untouched model first (step 0), then again every --every steps, always on
-voices that were not trained on. The best version is saved in <run>/best.
+voices that were not trained on. The best version is saved in <run>/best, and the final one in <run>/last.
 """
 import argparse
 import csv
@@ -181,11 +181,12 @@ def main():
                 best = goal(now)
                 save_model(model, args.model, args.run / "best")
                 print("  saved as the best so far")
+    save_model(model, args.model, args.run / "last")   # for experiments, even when the rules refuse it
     if device == "cuda":
         print(f"Most GPU memory used: {torch.cuda.max_memory_allocated() / 1e9:.1f} GB")
     print(f"{step} steps in {(time.time() - began) / 60:.1f} minutes. Goal {started_at:.4f} -> {best:.4f}")
     if best == started_at:
-        print("No version beat the untouched model, so nothing was saved.")
+        print("No version beat the untouched model, so there is no best version, only the last one.")
 
 
 if __name__ == "__main__":
