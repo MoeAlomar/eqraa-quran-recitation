@@ -1,6 +1,7 @@
 """Build the recording pages and the answer keys for both tests.
 
-You only need this after editing phrases.json or ayat.json:
+You only need this after editing phrases.json, ayat.json, consent_text.json or
+template.html:
     pip install quran-transcript==0.13.0
     python swap_test/build.py
 
@@ -86,11 +87,19 @@ def fast_clips(items):
         yield {"name": f"{i['id']}_fast", "how": "Same ayah, still correct, but fast:", "text": i["text"]}
 
 
-def write_page(folder, **page):
+def volunteer_clips(items):
+    """The same clips as fast_clips, with instructions an ordinary reciter can follow."""
+    hows = {"normal": "اقرأ هذه الآية بسرعتك المعتادة / Recite this ayah at your usual speed:",
+            "fast": "الآية نفسها، ولكن بسرعة / Same ayah, but fast:"}
+    for c in fast_clips(items):
+        yield {**c, "how": hows[c["name"].split("_")[1]]}
+
+
+def write_page(folder, name="record.html", **page):
     html = (SWAP / "template.html").read_text(encoding="utf-8")
     data = json.dumps(page, ensure_ascii=False, indent=1)
-    (folder / "record.html").write_text(html.replace("/*PAGE*/{}", data), encoding="utf-8")
-    print(f"{folder.name}: {len(page['clips'])} clips to record")
+    (folder / name).write_text(html.replace("/*PAGE*/{}", data), encoding="utf-8")
+    print(f"{folder.name}/{name}: {len(page['clips'])} clips to record")
 
 
 if __name__ == "__main__":
@@ -100,3 +109,5 @@ if __name__ == "__main__":
     fast = [ayah(p) for p in read(FAST / "ayat.json")]
     write(FAST / "items.json", fast)
     write_page(FAST, zip="fast_test_recordings.zip", clips=list(fast_clips(fast)))
+    write_page(FAST, "record_others.html", zip="fast_test_recordings.zip",
+               consent=read(FAST / "consent_text.json"), clips=list(volunteer_clips(fast)))
