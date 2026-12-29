@@ -62,8 +62,8 @@ legend { padding:0 0 .6rem; }
 #beads { display:flex; justify-content:space-between; list-style:none; margin:0 0 .4rem; padding:0; }
 #beads svg { width:1.35rem; height:1.35rem; display:block; overflow:visible; fill:none; stroke:var(--silver); stroke-width:6; opacity:.6; }
 #beads .now svg { stroke:var(--gold); opacity:1; transform:scale(1.3); }
-#beads .half svg, #beads .full svg { stroke:var(--gold); opacity:1; }
-#beads .half svg { fill:url(#halfgold); } #beads .full svg { fill:var(--gold); }
+#beads .full svg { stroke:var(--gold); opacity:1; }
+#beads .full svg { fill:var(--gold); }
 #ayah { flex:1; display:grid; place-content:center; text-align:center; padding:1rem 0; }
 #text { font:clamp(1.9rem, 8.6vw, 2.75rem)/2.25 Quran, serif; color:var(--gold); text-wrap:balance; }
 #speed { font-size:1.25rem; font-weight:600; text-align:center; }
@@ -95,9 +95,6 @@ html[dir=rtl] #code { text-align:end; }
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-  <linearGradient id="halfgold" x1="0" y1="1" x2="0" y2="0"><stop offset=".5" stop-color="#ecc979"/><stop offset=".5" stop-color="#ecc979" stop-opacity="0"/></linearGradient>
-</defs></svg>
 <main>
   <header><span class="name">إقرأ</span><button id="language" class="link"></button></header>
   <p id="draft" lang="en" dir="ltr" hidden>Draft: the Arabic text has not been checked yet. Don't share this page.</p>
@@ -106,6 +103,7 @@ html[dir=rtl] #code { text-align:end; }
     <div class="open"><h1 data-t="title"></h1><p data-t="intro"></p></div>
     <section><h2 data-t="before"></h2><ul id="points"></ul></section>
     <div class="open">
+      <div><label for="name" data-t="name"></label><input id="name" class="field" maxlength="40" autocomplete="nickname"></div>
       <fieldset id="microphone"></fieldset>
       <div id="otherBox" hidden><label for="other" data-t="microphone_other"></label><input id="other" class="field" maxlength="60" autocomplete="off"></div>
     </div>
@@ -147,6 +145,7 @@ html[dir=rtl] #code { text-align:end; }
     <div><h1 id="thanks" tabindex="-1"></h1><p id="ready"></p></div>
     <div><p data-t="code"></p><p id="code"></p></div>
     <div><button id="share" class="main"></button><p id="saved" role="status"></p></div>
+    <button id="another" class="main" data-t="another" hidden></button>
     <button id="more" class="link" data-t="more"></button>
   </section>
 
@@ -211,13 +210,30 @@ function setLanguage(l) {
 // ---- 1. consent
 function mayStart() {              // no recording without the tick
   $("otherBox").hidden = chosen("microphone") !== "other";
-  const ok = chosen("microphone") && $("agree").checked;
+  const ok = $("name").value.trim() && chosen("microphone") && $("agree").checked;
   $("go").disabled = !ok;
   $("missing").textContent = ok ? "" : t("missing");
 }
-function pickSet() {                // a link ending in #3 gives set 3. Otherwise it's by chance.
-  const wanted = location.hash.slice(1), all = Object.keys(PAGE.sets);
-  return all.includes(wanted) ? wanted : all[crypto.getRandomValues(new Uint32Array(1))[0] % all.length];
+// This device remembers who recited and which sets were sent, so the next visit gives other ayat.
+function remember(change) {
+  let me = {};
+  try { me = JSON.parse(localStorage.getItem("eqraa")) || {}; } catch {}
+  if (!/^[A-HJ-NP-Z2-9]{8}$/.test(me.person) || !Array.isArray(me.done)) me = {person: newCode(), done: []};
+  Object.assign(me, change?.(me));
+  try { localStorage.setItem("eqraa", JSON.stringify(me)); } catch {}
+  return me;
+}
+function pickSet(me) {              // a link ending in #3 gives set 3. Otherwise it's by chance.
+  const wanted = location.hash.slice(1), all = Object.keys(PAGE.sets), test = s => PAGE.test_sets.includes(s);
+  if (all.includes(wanted) && !me.done.length) return wanted;
+  // One voice is for training or for testing, never both. After the last set, the first ones come again.
+  const mine = me.done.length ? all.filter(s => test(s) === test(me.done[0])) : all, fresh = mine.filter(s => !me.done.includes(s));
+  const from = fresh.length ? fresh : mine;
+  return from[crypto.getRandomValues(new Uint32Array(1))[0] % from.length];
+}
+function newCode() {
+  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // 32, without the look-alikes I O 0 1
+  return [...crypto.getRandomValues(new Uint8Array(8))].map(x => letters[x % 32]).join("");
 }
 function shuffle(a) {               // so that nobody's first or last ayat are always the same ones
   for (let i = a.length - 1; i > 0; i--) {
@@ -226,19 +242,24 @@ function shuffle(a) {               // so that nobody's first or last ayat are a
   }
   return a;
 }
-$("consent").onchange = mayStart;
+$("consent").onchange = $("name").oninput = mayStart;
 $("consent").onsubmit = e => {
   e.preventDefault();
   if ($("go").disabled) return;
-  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // 32, without the look-alikes I O 0 1
-  const code = [...crypto.getRandomValues(new Uint8Array(8))].map(x => letters[x % 32]).join("");
-  const set = pickSet();
-  consent = {code, set, date: new Date().toLocaleDateString("en-CA"), consent_text_version: T.version, language: lang,
+  const name = $("name").value.trim();
+  // Another name on this device is another person, with a history of their own.
+  const me = remember(old => old.name && old.name !== name ? {person: newCode(), done: [], name} : {name});
+  const code = newCode(), set = pickSet(me);
+  takes.clear(); file = null; sent = ""; at = 0;
+  consent = {code, person: me.person, name, set, date: new Date().toLocaleDateString("en-CA"), consent_text_version: T.version, language: lang,
     agreed: true, microphone: chosen("microphone"), microphone_settings: []};
   if (consent.microphone === "other") consent.microphone_other = $("other").value.trim();
   if (chosen("sex")) consent.sex = chosen("sex");
-  clips = shuffle([...PAGE.shared, ...PAGE.sets[set]]).flatMap(id => ["normal", "fast"].map(speed => ({name: `${id}_${speed}`, id, speed})));
-  $("beads").replaceChildren(...clips.filter((_, i) => i % 2 === 0).map(() => { const li = document.createElement("li"); li.append(rosette()); return li; }));
+  clips = shuffle([...PAGE.shared, ...PAGE.sets[set]]).map((id, k, all) => {
+    const speed = k < all.length / 2 ? "normal" : "fast";     // the fast half comes last
+    return {name: `${id}_${speed}`, id, speed};
+  });
+  $("beads").replaceChildren(...clips.map(() => { const li = document.createElement("li"); li.append(rosette()); return li; }));
   go("recite"); show();
   if (!navigator.mediaDevices?.getUserMedia) say("no_microphone", true);
 };
@@ -256,10 +277,9 @@ function show() {
   const c = clips[at], have = takes.has(c.name);
   $("text").textContent = PAGE.ayat[c.id];
   $("speed").textContent = t(c.speed);
-  $("place").textContent = t("place", {n: (at >> 1) + 1});
+  $("place").textContent = t("place", {n: at + 1});
   [...$("beads").children].forEach((b, i) => {
-    const n = ["normal", "fast"].filter((_, k) => takes.has(clips[i * 2 + k].name)).length;
-    b.className = `${["", "half", "full"][n]} ${i === at >> 1 ? "now" : ""}`;
+    b.className = `${takes.has(clips[i].name) ? "full" : ""} ${i === at ? "now" : ""}`;
   });
   $("rec").hidden = have && !live;
   $("rec").classList.toggle("on", !!live);
@@ -330,6 +350,7 @@ function showSend() {
   $("share").textContent = t(ONLINE ? "send" : "save");
   $("share").disabled = sent === "sending";
   $("share").hidden = sent === "sent";
+  $("another").hidden = sent !== "sent";
   $("more").hidden = sent === "sending" || takes.size === clips.length && sent === "sent";
   $("saved").textContent = sent ? t(sent, {f: makeFile().name}) : "";
 }
@@ -342,6 +363,7 @@ $("share").onclick = async () => {
       sent = r.ok ? "sent" : r.status === 429 || r.status === 507 ? "send_later" : r.status < 500 ? "send_refused" : "send_failed";
     } catch { sent = "send_failed"; }
     saved = sent === "sent";
+    if (saved) remember(me => ({done: [...new Set([...me.done, consent.set])]}));
   } else {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(f); a.download = f.name; a.click();
@@ -363,12 +385,14 @@ $("remove").onsubmit = async e => {
   $("removeGo").disabled = false;
 };
 $("more").onclick = () => { go("recite"); const i = clips.findIndex(c => !takes.has(c.name)); at = i < 0 ? 0 : i; show(); };
+$("another").onclick = () => $("consent").requestSubmit();      // the same person, answers and policy
 $("language").onclick = () => setLanguage(lang === "ar" ? "en" : "ar");
 addEventListener("beforeunload", e => { if (!saved) e.preventDefault(); });
 
 ["microphone", "sex"].forEach(choices);
 $("draft").hidden = T.arabic_checked;
 $("remove").hidden = !ONLINE;
+$("name").value = remember().name || "";
 setLanguage("ar");
 </script>
 </body>

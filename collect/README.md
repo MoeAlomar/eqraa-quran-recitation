@@ -34,6 +34,18 @@ If your SSH key isn't in the usual place, add `--key PATH`.
 
 To update: `git pull`, then the last command of step 2 again.
 
+## Or on InstaBox
+
+Its proxy adds https, so there is no Caddy. In the machine's terminal:
+
+```
+bash <(curl -fsSL https://raw.githubusercontent.com/MoeAlomar/eqraa-quran-recitation/main/collect/host.sh)
+instabox-port publish 8090
+```
+
+To get the recordings: `bash ~/eqraa/collect/host.sh pack`, download `recordings.tar` from the machine's Files tab, then
+`python collect/fetch.py --tar recordings.tar` on the PC. The policy says that this server is outside Saudi Arabia: change that line if you move.
+
 ## Rules we keep
 
 - Run `fetch.py` at least once a week. After someone deletes a recording, the page says our copy goes within a week.

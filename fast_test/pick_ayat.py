@@ -21,7 +21,7 @@ from quran_transcript import Aya  # noqa: E402
 SETS, SIZE = 6, 8
 MUST = "ضظصسع"
 WORDS, LETTERS = (4, 8), (16, 42)   # long enough to flow, short enough for one breath and a phone screen
-SHARED = ["f05", "f12", "f15", "f18"]   # everyone reads these four of the old 20
+LEFT_OUT = ["f05", "f12", "f15", "f18"]   # of the old 20. Everyone read these until people asked for fewer ayat
 CONSONANTS = "ءبتثجحخدذرزسشصضطظعغفقكلمنهوي"
 
 # Left out because a correct reading differs from the usual rules, or reading them asks for something more.
@@ -89,12 +89,12 @@ def main():
         for sura, aya in s:
             ayat.append({"id": f"v{len(ayat) + 1:02}", "sura": sura, "aya": aya})
             sets[str(n)].append(ayat[-1]["id"])
-    rest = [i for i, _, _ in old if i not in SHARED]
+    rest = [i for i, _, _ in old if i not in LEFT_OUT]
     sets["7"], sets["8"] = rest[::2], rest[1::2]
     lines = ",\n".join("  " + json.dumps(a) for a in ayat)
     named = ",\n".join(f'  "{k}": {json.dumps(v)}' for k, v in sets.items())
     (FAST / "volunteer_ayat.json").write_text(
-        f'{{\n "shared": {json.dumps(SHARED)},\n "test_sets": ["7", "8"],\n "sets": {{\n{named}\n }},\n "ayat": [\n{lines}\n ]\n}}\n',
+        f'{{\n "shared": [],\n "test_sets": ["7", "8"],\n "sets": {{\n{named}\n }},\n "ayat": [\n{lines}\n ]\n}}\n',
         encoding="utf-8")
     every = set().union(*(a for _, a in pool.values()))
     got = set().union(*(pool[(a["sura"], a["aya"])][1] for a in ayat))

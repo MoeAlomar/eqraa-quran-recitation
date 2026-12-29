@@ -42,10 +42,10 @@ class Sets(unittest.TestCase):
     plan = read("volunteer_ayat.json")
     sounds = {i["id"]: i["sounds"] for i in OLD + NEW}
 
-    def test_everyone_reads_12_and_no_ayah_is_in_two_sets(self):
+    def test_everyone_reads_8_and_no_ayah_is_in_two_sets(self):
         rows = [self.plan["shared"], *self.plan["sets"].values()]
-        self.assertEqual([len(r) for r in rows], [4] + [8] * 8)
-        self.assertEqual(sorted(sum(rows, [])), sorted(self.sounds))
+        self.assertEqual([len(r) for r in rows], [0] + [8] * 8)
+        self.assertEqual(sorted(sum(rows, [])), sorted(set(self.sounds) - {"f05", "f12", "f15", "f18"}))
 
     def test_no_test_ayah_is_in_a_training_set(self):
         swap = json.loads((HERE.parent / "swap_test/phrases.json").read_text(encoding="utf-8"))["ayat"]
