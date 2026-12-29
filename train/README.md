@@ -1,0 +1,57 @@
+# Training the 120 MB model
+
+**Question:** can a short training run make the model surer of fast recitation and imperfect microphones, without more false alarms and without hiding mistakes?
+
+```
+untouched model -> measure on voices it won't train on
+      |
+      v
+train on ~2,900 clips, changed a little each time (faster, noisier, quieter)
+      |
+      v
+measure again -> keep the best version only if it beats the untouched one
+```
+
+This is **fine-tuning**: we start from a model that already knows Quran sounds and adjust it in small steps. It uses the full-precision model (441 MB). The 120 MB file is a compressed copy, made after training.
+
+## How to run it
+
+Needs an NVIDIA GPU and Linux or WSL2. From the repo folder:
+
+```
+python3 -m venv .venv-train && . .venv-train/bin/activate
+pip install -r train/requirements.txt
+hf download obadx/muaalem-fastconformer-base-v1 config.json vocab.json processor_config.json tokenizer_config.json added_tokens.json model.safetensors LICENSE NOTICE --revision 6fe7b3ad531f202e5e0f828277fa24b67d061e08 --local-dir models/muaalem-fastconformer-base-v1
+python train/test_train.py
+python train/prepare.py data/small
+python train/train.py data/small runs/check --minutes 5 --dev-limit 20
+python train/train.py data/small runs/first
+```
+
+The test should end with `OK`. The check shows whether it fits in the GPU's memory. Then the real run prints a table at step 0 and every 250 steps.
+
+## Data
+
+| Set | What | Used for |
+|---|---|---|
+| train | [muaalem-annotated-v3](https://huggingface.co/datasets/obadx/muaalem-annotated-v3) (MIT), 150 clips per reciter | learning |
+| dev | the same dataset, 3 other reciters | comparing, at normal speed and 1.3x |
+| qdat | [qdat_bench](https://huggingface.co/datasets/obadx/qdat_bench) (Apache-2.0), 159 learners, ayah 5:109 | comparing |
+| ours | `fast_test` and `swap_test` clips | the final check only, never for choosing |
+
+No ayah from our tests, nor 5:109, is trained on from any voice.
+
+## Why it is built this way
+
+- **Small steps (learning rate 0.00002).** Large ones make a model forget what it knew.
+- **Changed copies of each clip.** The label stays right because the sounds are the same. A clip is never made so fast that CTC has too few rows for its sounds.
+- **Whole Quran, not only Juz Amma.** Seeing few ayat again and again teaches a model to recite from memory, and then it hides mistakes.
+- **Swapped expectations.** A model that says "correct" to everything has no false alarms. So we also pretend that a ض, ظ, ص or س should have been its partner, and count how often the checker objects. No audio or ayah text is changed.
+- **The best version is picked by a rule set before the first run** (`goal` and `still_strict` in `train.py`). False alarms weigh 10 times more than unsure sounds. A version that catches over 3% fewer swaps is refused.
+
+## Limits
+
+- The model's author already trained it on this dataset, so the dev reciters are not new voices to the model. The learners in qdat are the fairer check, but they read a single ayah.
+- Professional reciters say ض and ظ correctly. This data can't teach the model how a wrong ض sounds. That needs recordings checked by someone qualified.
+- 1.3x is a computer's speed-up, not a person reciting fast.
+- The trained model stays under Muaalem's licence, QML.

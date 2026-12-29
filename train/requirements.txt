@@ -1,0 +1,6 @@
+# Versions that were checked to work together (Python 3.12 or 3.13, Linux or WSL2).
+torch==2.12.0
+nemo-toolkit[asr]==2.7.3
+quran-muaalem==0.4.7
+quran-transcript==0.13.0
+datasets==5.0.1

@@ -11,3 +11,7 @@ models/
 # What models heard, from fast_test/run_*.py
 scores_*/
 *.npy
+
+# Training
+data/
+runs/
