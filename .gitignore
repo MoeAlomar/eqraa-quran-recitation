@@ -5,3 +5,9 @@ recordings/
 transcripts*.csv
 __pycache__/
 .venv/
+
+# Downloaded models
+models/
+# What models heard, from fast_test/run_*.py
+scores_*/
+*.npy
