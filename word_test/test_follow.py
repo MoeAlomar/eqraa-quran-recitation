@@ -1,0 +1,75 @@
+"""Run with: python -m unittest discover -s word_test"""
+import json
+import sys
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).parent
+sys.path.insert(0, str(HERE))
+from follow import alike, events, judge_written, written  # noqa: E402
+
+WANT, WORD = "بتثجحخدرزصضطظل", [0, 0, 0, 1, 1, 1, 1, 2, 2, 3, 3, 3, 3, 4]      # made-up sounds, not Quran text
+
+
+def marks(said, want=WANT, word=WORD):
+    m = judge_written(want, word, said)
+    return m.wrong, m.added
+
+
+class Judge(unittest.TestCase):
+    def test_correct_forgotten_and_swapped(self):
+        self.assertEqual(marks(WANT), (set(), []))
+        self.assertEqual(marks("بتثرزصضطظل"), ({1}, []))
+        self.assertEqual(marks("بتثفقكهرزصضطظل"), ({1}, []))
+        self.assertEqual(marks("جحخدرزصضطظل"), ({0}, []))              # the first word alone is forgotten, not a late start
+        self.assertEqual(marks(""), ({0, 1, 2, 3, 4}, []))
+
+    def test_one_consonant(self):
+        self.assertEqual(marks("بتثجحخدرزصضطظ"), ({4}, []))              # nothing in its place
+        self.assertEqual(marks("بتثجحخدرزصضطظن"), (set(), []))           # another sound: left to the letter rule
+
+    def test_added(self):
+        self.assertEqual(marks("بتثفقكجحخدرزصضطظل"), (set(), [1]))
+        self.assertEqual(marks("بتثفقجحخدرزصضطظل"), (set(), []))
+        self.assertEqual(marks(WANT + "فقك"), (set(), [5]))
+        self.assertEqual(marks("بتثبتكجحخدرزصضطظل"), (set(), [1]))       # like the word before it, but not the same
+
+    def test_repeats_are_not_mistakes(self):
+        self.assertEqual(marks("بتثبتثجحخدرزصضطظل"), (set(), []))
+        self.assertEqual(marks("بتثجحخدرزبتثجحخدرزصضطظل"), (set(), []))
+        self.assertEqual(marks("بتثجحبتثجحخدرزصضطظل"), (set(), []))      # stops inside a word
+        self.assertEqual(marks("بتثجحخدرزصضطظجحخدرزصضطظل"), (set(), []))
+
+    def test_a_repeat_can_correct_a_mistake_but_not_hide_one(self):
+        self.assertEqual(marks("بتثفقكهرزبتثجحخدرزصضطظل"), (set(), []))
+        self.assertEqual(marks("بتثرزصضطظرزصضطظل"), ({1}, []))
+
+    def test_late_start(self):
+        self.assertEqual(marks("رزصضطظل"), (set(), []))
+        self.assertEqual(marks("رزصفقكل"), ({3}, []))
+
+
+class Written(unittest.TestCase):
+    def test_every_word_has_a_consonant(self):
+        for i in json.loads((HERE.parent / "fast_test/items.json").read_text(encoding="utf-8")):
+            want, word = written(i["text"], i["sounds"])
+            self.assertEqual(sorted(set(word)), list(range(len(i["text"].split()))))
+            self.assertEqual((word, len(want)), (sorted(word), len(word)))
+            self.assertEqual(marks(want, want, word), (set(), []))
+
+
+class Events(unittest.TestCase):
+    def test_each_event(self):
+        for seed in range(20):
+            got = events(WANT, WORD, WANT, seed)
+            self.assertEqual(len(got), 6)
+            for name, (said, right) in got.items():
+                self.assertEqual(right, marks(said)[0] if not name.startswith("no mistake: starts") else set(), name)
+
+    def test_alike(self):
+        self.assertTrue(alike("بتبت", [0, 0, 1, 1], 0, {1}))
+        self.assertFalse(alike("بتثج", [0, 0, 1, 1], 0, {1}))
+
+
+if __name__ == "__main__":
+    unittest.main()
