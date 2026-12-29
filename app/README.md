@@ -8,11 +8,13 @@ microphone -> Muaalem FastConformer -> consonants heard -> rules of word_test/fo
 ```
 
 - **Red word:** forgotten or wrong. **"كلمة زائدة":** an added word. **Red underlined letter:** another consonant was heard,
-  or none (transcribe and compare). GOP isn't in the page yet.
-- Repeats, restarts and starting at the third word or later aren't mistakes. Grey words were skipped by a late start.
+  or none (transcribe and compare). A letter is also
+  underlined when another vowel was heard than the right one; a vowel that wasn't heard is never marked. GOP isn't in the page yet.
+- Repeats, restarts and starting at the third word or later aren't mistakes. Grey words were skipped by a late start,
+  or come after the ayah where the reciter stopped. The page then says which ayat were not recited.
 - Whatever comes before the first word isn't marked, because it may be the isti'adha or the basmala.
 
-**It doesn't check** vowels, madd or other tajweed rules, and it will make mistakes. It isn't a replacement for a teacher.
+**It doesn't check** madd or other tajweed rules, and it will make mistakes. It isn't a replacement for a teacher.
 Reciting two ayat in one breath changes the end of the first one, so a letter there may be marked wrongly.
 
 ## Run it
@@ -27,4 +29,10 @@ On Windows you can double-click `app\start.cmd`.
 The server only hands out files; recordings never reach it. A first visit downloads about 133 MB.
 
 - `follow.js`: the rules, checked against the Python ones with `cases.json` (made-up sounds). `node --test app/test_follow.js`
-- `build.py` writes `ayat.json`: the text, unchanged, and its consonants.
+- `build.py` writes `ayat.json`: the text, unchanged, and its consonants and vowels.
+
+## Known false marks
+
+Vowels, measured on Muaalem FastConformer: on correct vowels, another one was heard 0 of 704 times in our own clips and 361 of
+14,178 times (2.5%) in QuranMB, so 206 of 753 fully correct QuranMB clips would get at least one wrong mark. Of the real vowel
+mistakes in QuranMB, 183 of 276 (66%) were heard as another vowel. We accept these marks because a missed mistake is worse here.

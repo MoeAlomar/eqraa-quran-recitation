@@ -2,20 +2,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { consonants, join, judge } from "./follow.js";
+import { consonants, join, judge, pairVowels } from "./follow.js";
 const read = name => JSON.parse(readFileSync(new URL(name, import.meta.url)));
 const word = [0, 0, 0, 1, 1, 1, 1, 2, 2], want = "بتثجحخدرز";      // made-up sounds, not Quran text
 
 test("the same marks as word_test/follow.py", () => {
-  for (const [want, word, said, wrong, added] of read("cases.json")) {
-    const m = judge(want, word, said);
-    assert.deepEqual([m.wrong, m.added], [wrong, added], said);
+  for (const [want, word, said, wrong, added, ends = [], end = word.at(-1) + 1] of read("cases.json")) {
+    const m = judge(want, word, said, { ends });
+    assert.deepEqual([m.wrong, m.added, m.end], [wrong, added, end], said);
   }
 });
 test("a wrong letter, a correction, and a second correct sound", () => {
   assert.deepEqual(judge(want, word, "بتثجحفدرز").letters, [5]);
   assert.deepEqual(judge(want, word, "بتثجحفدجحخدرز").letters, []);
-  assert.deepEqual(judge(want, word, "بتثجحفدرز", { 5: "ف" }).letters, []);
+  assert.deepEqual(judge(want, word, "بتثجحفدرز", { also: { 5: "ف" } }).letters, []);
   assert.deepEqual(judge(want, word, "بتثفقكهرز").letters, []);        // the whole word is marked instead
 });
 test("only consonants, and side-by-side repeats once", () => assert.equal(consonants("ببَتتُۥۥتن"), "بتتن"));
@@ -23,12 +23,32 @@ test("a perfect recitation of every ayah and of every whole sura has no mark", (
   for (const s of read("ayat.json")) for (const ayat of [...s.ayat.map(a => [a]), s.ayat]) {
     const a = join(ayat);
     if (a.want.length > 600) continue;                                 // to keep the test short
-    const m = judge(a.want, a.word, a.want, a.also);
-    assert.deepEqual([m.wrong, m.added, m.letters, m.start], [[], [], [], 0], s.name);
+    const vowels = { want: a.vowels, said: a.vowels };
+    const m = judge(a.want, a.word, a.want, { ...a, vowels });
+    assert.deepEqual([m.wrong, m.added, m.letters, m.vowels, m.start, m.end], [[], [], [], [], 0, a.words.length], s.name);
+    for (const e of a.ends) {                                          // stops after any ayah
+      const m = judge(a.want, a.word, a.want.slice(0, e), { ...a, vowels });
+      assert.deepEqual([m.wrong, m.added, m.letters, m.vowels, m.start], [[], [], [], [], 0], s.name);
+      if (a.want.length - e > 4) assert.equal(m.end, a.word[e], s.name);
+    }
     assert.equal(a.words.length, a.word.at(-1) + 1);
   }
 });
 test("each consonant points at a letter of its own word", () => {
   for (const s of read("ayat.json")) for (const a of s.ayat)
     a.at.forEach((at, k) => assert.equal(a.text.slice(0, at).split(" ").length - 1, a.word[k]));
+});
+test("each consonant with its vowel, as word_test/vowels.py does it", () => {
+  assert.deepEqual(pairVowels("بَاا يلُ"), [["ب", "َ"], ["ي", ""], ["ل", "ُ"]]);
+  assert.deepEqual(pairVowels("بَللَلَ"), [["ب", "َ"], ["ل", "َ"], ["ل", "َ"]]);
+});
+test("a wrong vowel is marked, but not a missing one or one that was corrected", () => {
+  const right = "بَتُثِ", check = said => {
+    const a = pairVowels(right), b = pairVowels(said), list = (p, k) => p.map(x => x[k]);
+    return judge(list(a, 0).join(""), [0, 0, 0], list(b, 0).join(""), { vowels: { want: list(a, 1), said: list(b, 1) } }).vowels;
+  };
+  assert.deepEqual(check(right), []);
+  assert.deepEqual(check("بَتَثِ"), [1]);
+  assert.deepEqual(check("بَتثِ"), []);
+  assert.deepEqual(check("بَتَثِبَتُثِ"), []);
 });

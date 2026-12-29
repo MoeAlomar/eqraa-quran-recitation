@@ -87,11 +87,11 @@ details p { margin-top:.5rem; } details a { color:inherit; }
   <p id="say" role="status">يجري تحميل النموذج. أول مرة تأخذ وقتًا أطول.</p>
   <div class="options">
     <label><input id="hide" type="checkbox"> أخفِ الآيات وأنا أتلو</label>
-    <label><input id="letters" type="checkbox" checked> أظهر أخطاء الحروف</label>
+    <label><input id="letters" type="checkbox" checked> أظهر أخطاء الحروف والحركات</label>
   </div>
   <p class="notice">هذا المعلّم القرآني نموذج ذكاء اصطناعي قد يخطئ؛ فهو للإعانة فقط ولا يُعتمد عليه، وليس بديلاً عن معلّمٍ مُتقِنٍ مُجاز؛ لأنّ القرآن لا يُؤخذ إلا بالمشافهة.</p>
   <details><summary>عن الأداة</summary>
-    <p>صوتك يبقى في هذه الصفحة ولا يُرسل إلى أي مكان. لا تتحقق هذه النسخة من الحركات ولا المدود ولا أحكام التجويد.</p>
+    <p>صوتك يبقى في هذه الصفحة ولا يُرسل إلى أي مكان. تتحقق هذه النسخة من الكلمات والحروف والحركات، ولا تتحقق من المدود ولا أحكام التجويد.</p>
     <p lang="en" dir="ltr">This Quranic Teacher is an artificial-intelligence model that may make mistakes. It is intended for assistance only and must not be relied upon. It is not a replacement for a proficient, authorized teacher, because the Quran is only received through oral transmission (mushafahah).</p>
     <p lang="en" dir="ltr">Quran text: <a href="https://tanzil.net">Tanzil Project</a>, Uthmani 1.1, CC BY 3.0, unchanged. Model: <a href="https://huggingface.co/obadx/muaalem-fastconformer-base-v1">muaalem-fastconformer-base-v1</a> by obadx, unchanged, under the <a href="/model/LICENSE">Quran Muaalem License 1.1</a> (<a href="/model/NOTICE">notice</a>). Runtime: LiteRT.js, Apache-2.0.</p>
   </details>
@@ -100,7 +100,7 @@ details p { margin-top:.5rem; } details a { color:inherit; }
 <script src="/recorder.js"></script>
 <script type="module">
 import { load, listen, readWav } from "/engine.js";
-import { consonants, join, judge } from "./follow.js";
+import { join, judge, pairVowels } from "./follow.js";
 const $ = id => document.getElementById(id), say = t => $("say").textContent = t;
 const digits = n => n.toLocaleString("ar-SA-u-nu-arab");
 let suras, mic, ready = false, last = null, url = null;     // last: the marks now on the screen
@@ -141,22 +141,28 @@ function drawWord(word, bad) {
 }
 function draw() {
   const { s, from, to } = range(), all = join(s.ayat.slice(from, to + 1)), text = $("text");
-  const letters = last && $("letters").checked ? last.letters.map(k => all.where[k]) : [];
+  const show = last && $("letters").checked, letters = show ? last.letters : [], vowels = show ? last.vowels : [];
+  const under = [...letters, ...vowels].map(k => all.where[k]);
   text.replaceChildren();
   all.words.forEach((w, n) => {
     if (last?.added.includes(n)) text.append(span("added", "كلمة زائدة"), " ");
-    const el = drawWord(w, letters.filter(l => l.ayah === w.ayah).map(l => l.at));
+    const el = drawWord(w, under.filter(l => l.ayah === w.ayah).map(l => l.at));
     if (last?.wrong.includes(n)) el.classList.add("wrong");
-    if (last && n < last.start) el.classList.add("skipped");
+    if (last && (n < last.start || n >= last.end)) el.classList.add("skipped");
     text.append(el, " ");
     if (all.words[n + 1]?.ayah !== w.ayah) text.append(span("n", digits(from + w.ayah + 1)), " ");
   });
   if (last?.added.includes(all.words.length)) text.append(span("added", "كلمة زائدة"));
   if (!last) return;
   const parts = [];
+  if (last.end < all.words.length) {
+    const a = from + all.words[last.end].ayah + 1, b = to + 1;
+    parts.push(a === b ? `لم تُتلَ الآية ${digits(a)}` : `لم تُتلَ الآيات من ${digits(a)} إلى ${digits(b)}`);
+  }
   if (last.wrong.length) parts.push(`كلمات خاطئة أو منسية: ${digits(last.wrong.length)}`);
   if (last.added.length) parts.push(`كلمات زائدة: ${digits(last.added.length)}`);
-  if (letters.length) parts.push(`حروف تحتها خط: ${digits(letters.length)}`);
+  if (letters.length) parts.push(`حروف خاطئة: ${digits(letters.length)}`);
+  if (vowels.length) parts.push(`حركات خاطئة: ${digits(vowels.length)}`);
   $("result").textContent = parts.length ? parts.join("، ") : "لم ألحظ خطأ.";
   $("result").hidden = false;
 }
@@ -164,7 +170,9 @@ function draw() {
 // audio -> marks for the ayat on the screen
 async function check(audio) {
   const { s, from, to } = range(), all = join(s.ayat.slice(from, to + 1));
-  const said = consonants((await listen(audio)).text), marks = judge(all.want, all.word, said, all.also);
+  const pairs = pairVowels((await listen(audio)).text), said = pairs.map(p => p[0]).join("");
+  const vowels = { want: all.vowels, said: pairs.map(p => p[1]) };
+  const marks = judge(all.want, all.word, said, { also: all.also, ends: all.ends, vowels });
   // Anything before the first word may be the isti'adha or the basmala, so it isn't an added word.
   marks.added = marks.added.filter(w => w !== 0);
   return { ...marks, said };

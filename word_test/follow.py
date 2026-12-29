@@ -30,7 +30,7 @@ from words import ADDED, expected, heard, judge, letters  # noqa: E402
 
 JUMP = ADDED + 1.5     # the price of going back or starting late. Lower, and an added word that is almost like the
                        # one before it would pass as a repeat. The half means that a jump never ties with no jump.
-Path_ = namedtuple("Path_", "pairs start")     # pairs: (place in the ayah or None, what was heard or None)
+Path_ = namedtuple("Path_", "pairs start end")     # pairs: (place in the ayah or None, what was heard or None)
 Marks = namedtuple("Marks", "wrong added")     # written words, and the word that each added word comes before
 
 
@@ -60,11 +60,12 @@ def written(text, sounds):
     return want, word
 
 
-def follow(want, word, said):
+def follow(want, word, said, ends=()):
     """The best way through the ayah: +1 for a match, -1 for a wrong, missing or extra consonant, -JUMP for a jump.
 
     A jump goes back to the start of a word, or starts the recitation at the third word or later. After
-    silence there is no late start: every word is missing.
+    silence there is no late start: every word is missing. `ends` holds the places where another ayah starts. The
+    recitation may also stop there, for one more JUMP.
     """
     n, m = len(want), len(said)
     first = [i for i in range(n) if i == 0 or word[i] != word[i-1]]
@@ -93,11 +94,12 @@ def follow(want, word, said):
             for i in range(1, n + 1):             # after a jump the next consonants may be missing
                 if s[j, i-1] - 1 > s[j, i]:
                     s[j, i], how[j, i] = s[j, i-1] - 1, ("missing", i - 1)
-    pairs, j, i = [], m, n
+    end = max([n, *ends], key=lambda i: s[m, i] - (JUMP if i < n else 0)) if said else n
+    pairs, j, i = [], m, end
     while (j, i) in how:
         step, before = how[j, i]
         if step == "start":
-            return Path_(pairs[::-1], i)
+            return Path_(pairs[::-1], i, end) if i < end else follow(want, word, said)     # nothing was recited
         if step == "back":
             pairs.append("back")
         elif step == "missing":
@@ -107,12 +109,12 @@ def follow(want, word, said):
         else:
             pairs.append((i - 1, said[j-1]))
         j, i = j - (step in ("pair", "extra")), before
-    return Path_(pairs[::-1], 0)
+    return Path_(pairs[::-1], 0, end)
 
 
-def judge_written(want, word, said):
+def judge_written(want, word, said, ends=()):
     """Marks for the written words. A word said more than once is judged by its best reading."""
-    path = follow(want, word, said)
+    path = follow(want, word, said, ends)
     size, best, silent = Counter(word), {}, {}
     ok, gone, added, run, place = Counter(), Counter(), [], 0, path.start
 
@@ -137,7 +139,7 @@ def judge_written(want, word, said):
         place = k + 1
         ok[word[k]] += c == want[k]
         gone[word[k]] += c is None
-    skipped = {word[k] for k in range(path.start)}
+    skipped = {word[k] for k in [*range(path.start), *range(path.end, len(word))]}
     wrong = set()
     for w, n in size.items():
         if w in skipped:

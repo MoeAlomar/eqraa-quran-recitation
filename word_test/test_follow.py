@@ -48,6 +48,13 @@ class Judge(unittest.TestCase):
         self.assertEqual(marks("رزصضطظل"), (set(), []))
         self.assertEqual(marks("رزصفقكل"), ({3}, []))
 
+    def test_stops_early_after_an_ayah(self):
+        want, word = WANT + WANT[::-1], WORD + [w + 5 for w in WORD]             # two ayat
+        for said, wrong in ((WANT, set()), ("بتثرزصضطظل", {1}), (WANT + WANT[::-1], set())):
+            m = judge_written(want, word, said, [len(WANT)])
+            self.assertEqual((m.wrong, m.added), (wrong, []))
+        self.assertEqual(judge_written(want, word, "", [len(WANT)]).wrong, set(range(10)))       # silence
+
 
 class Written(unittest.TestCase):
     def test_every_word_has_a_consonant(self):
