@@ -23,6 +23,16 @@ python fast_test/run_hisnlabs.py recordings/fast scores_hisnlabs
 
 It writes one file per clip, holding how likely the model thinks each sound is in each 20 ms slice. Use the same output folder for the swap clips, so step 3 sees both.
 
+To compare with the larger teacher model, Muaalem, get it with the command at the top of `run_muaalem.py`. Then use a separate environment with a GPU build of PyTorch, and its own output folder:
+
+```
+pip install torch --index-url https://download.pytorch.org/whl/cu128
+pip install transformers==5.27.1 numpy
+python fast_test/run_muaalem.py recordings/fast scores_muaalem
+```
+
+It gives one row per 40 ms instead of 20 ms. `compare.py` reads both the same way.
+
 ## Step 3: compare the two ways
 
 ```
