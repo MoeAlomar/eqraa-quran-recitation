@@ -2,6 +2,7 @@
 recordings/
 *.wav
 *.zip
+*.tar
 transcripts*.csv
 __pycache__/
 .venv*/
