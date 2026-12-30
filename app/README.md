@@ -77,3 +77,12 @@ the signs that the model writes. The word stays green and gets a dotted line, be
 - No joining rule is noted where the reciter was silent for 0.6 seconds between the two words.
 - Our saved correct clips have no iqlab, ikhfa shafawi, lazim madd or sakt, so those are untested. The clips helped to choose the rules, so their
   counts don't prove them. A tajweed teacher has not checked any of this.
+
+## Finding the place on a page (an experiment, not in the app yet)
+
+`place.js` searches the page for the last 14 consonants heard, and `tracker` then colours from there with `live` and notices a jump.
+It waits when two places fit almost equally well. `node --test app/test_place.js`
+
+Measured without sound, with consonants made from the text and up to 1 in 10 changed at random: a random word on a page-sized piece
+(421 consonants) was found after 6 consonants in the median, at the wrong place in 0.03% of 4,000 tries or fewer; in the whole Quran after
+10, never at a wrong place in 150 tries per setting. Real mistakes are not random, so live recitation still has to be tested.
