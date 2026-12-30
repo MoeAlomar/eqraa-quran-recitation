@@ -33,6 +33,14 @@ The server only hands out files; recordings never reach it. A first visit downlo
 - `node app/test_page.cjs` tests the page with a stand-in for the model.
 - `build.py` writes `ayat.json`: the text, unchanged, and its consonants and vowels.
 
+## Test Eqraa against Manar
+
+Open http://localhost:8765/manar.html on the computer, with Manar on the phone. The page shows 24 ayat and what to do in each: 12 planned
+mistakes, 4 tajweed rules left out, 8 correct. Both apps listen to the same recitation. The reciter first taps what Manar marked, and only then
+sees what Eqraa marked. Eqraa's answer comes from the app itself, in a hidden frame. Of the 93 words, 12 are wrong, 6 carry a missing tajweed
+rule, and the other 75 are right, so only a mark on those is a false alarm. If Manar gives no answer, that ayah is counted for neither app.
+`node app/test_manar.cjs` tests the page with a stand-in for the model.
+
 ## Measure a phone
 
 Open `/phone.html` on the phone and press the button. It loads the model and times it on made-up sound, for 10 seconds and for a

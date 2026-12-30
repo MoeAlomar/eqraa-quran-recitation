@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Eqraa and Manar: the test</title>
+<style>
+@font-face { font-family:Quran; src:url("/fonts/quran.woff2"); }
+@font-face { font-family:Body; font-weight:160 700; src:url("/fonts/body-latin.woff2"); }
+@font-face { font-family:Body; font-weight:160 700; src:url("/fonts/body-arabic.woff2"); unicode-range:U+600-6FF; }
+:root { --indigo:#1c2f66; --deep:#14234f; --gold:#ecc979; --paper:#f1f4fa; --red:#b9303a; --green:#17694a; --line:#8d9cc4; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; background:var(--paper); color:var(--deep); font:400 1.0625rem/1.6 Body, system-ui, sans-serif; }
+main { max-width:48rem; margin:0 auto; padding:1rem 1.25rem 3rem; display:grid; gap:1.1rem; }
+header { background:var(--indigo); color:var(--paper); padding:.8rem 1.25rem; }
+header div { max-width:45.5rem; margin:0 auto; display:flex; gap:1rem; justify-content:space-between; align-items:center; }
+h1 { font-size:1.2rem; margin:0; color:var(--gold); } h2 { font-size:1.2rem; margin:0; }
+p, ol { margin:0; }
+button { font:inherit; font-weight:600; color:inherit; background:#fff; border:1.5px solid var(--line); border-radius:.6rem; min-height:2.9rem; padding:.4rem 1.1rem; cursor:pointer; }
+button:disabled { opacity:.45; cursor:default; }
+.main { background:var(--indigo); border-color:var(--indigo); color:#fff; }
+#rec { justify-self:center; min-width:12rem; min-height:3.6rem; border-radius:2rem; box-shadow:0 0 0 calc(1.1rem * var(--voice, 0)) #1c2f6633; }
+#rec.on { background:var(--red); border-color:var(--red); }
+:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
+.do { font-size:1.3rem; font-weight:600; line-height:1.5; }
+.do span { font:1.9rem/1.6 Quran, serif; }
+.ayah { font:2.3rem/2.1 Quran, serif; text-align:center; }
+.ayah > * { font:inherit; color:inherit; background:none; border:0; border-radius:.4rem; padding:0 .3rem; min-height:0; }
+.ayah .plan { background:#f7e6bd; }
+.ayah button { border:1.5px solid var(--line); background:#fff; margin:.15rem; }
+.ayah .wrong { color:var(--red); background:#f7d9da; text-decoration:underline; text-underline-offset:.45em; text-decoration-thickness:2px; }
+.ayah .note { text-decoration:underline dotted 3px #a86f00; text-underline-offset:.45em; }
+.ayah .added { font:600 .85rem Body; color:#fff; background:var(--red); padding:.3rem .6rem; }
+.card { background:#fff; border-radius:.9rem; padding:1rem 1.2rem; display:grid; gap:.9rem; }
+.row { display:flex; flex-wrap:wrap; gap:.6rem; }
+label { display:flex; gap:.6rem; align-items:center; min-height:2.75rem; }
+input { width:1.25rem; height:1.25rem; accent-color:var(--indigo); }
+.bad { color:var(--red); font-weight:600; }
+.wide { overflow-x:auto; }
+table { border-collapse:collapse; width:100%; } th, td { text-align:start; padding:.5rem .6rem; border-bottom:1px solid #d5dcec; }
+audio { width:100%; } iframe { position:absolute; width:1px; height:1px; border:0; opacity:0; pointer-events:none; }
+</style>
+</head>
+<body>
+<header><div><h1>Eqraa and Manar: the test</h1><span id="count"></span></div></header>
+<main>
+  <section id="start" class="card">
+    <h2>Before you start</h2>
+    <ol>
+      <li>Open Manar on your phone. Keep this page on the computer.</li>
+      <li>For each ayah, open the same ayah in Manar and start both. Recite once, at your normal speed, with both microphones about the same distance away.</li>
+      <li>Tap the words that Manar marked. Only then does this page show what Eqraa marked, so its answer can't influence yours.</li>
+      <li>If you didn't say the mistake as planned, do that ayah again in both apps. Don't repeat it because an app got it wrong.</li>
+    </ol>
+    <p>12 ayat have a planned mistake, 4 leave out a tajweed rule and 8 are recited correctly. You can stop and come back: this browser keeps your answers and recordings.</p>
+    <button class="main" id="go">Start</button>
+  </section>
+  <section id="ask" hidden class="card">
+    <h2 id="where"></h2>
+    <p class="do" id="todo"></p>
+    <div class="ayah" id="text" lang="ar" dir="rtl"></div>
+    <button class="main" id="rec" disabled>Start reciting</button>
+  </section>
+  <section id="mark" hidden class="card">
+    <h2>What did Manar mark?</h2>
+    <p>Tap every word that Manar showed as wrong or missing. If it marked nothing, tap nothing.</p>
+    <div class="ayah" id="manar" lang="ar" dir="rtl"></div>
+    <label id="rule"><input type="checkbox" id="noticed"> Manar said something about the tajweed of the planned word</label>
+    <label><input type="checkbox" id="none"> Manar stopped or gave no answer for this ayah</label>
+    <div class="row"><button class="main" id="save">Save and show Eqraa's answer</button><button id="again">I didn't recite it as planned: do it again</button></div>
+  </section>
+  <section id="both" hidden class="card">
+    <h2>What Eqraa marked</h2>
+    <div class="ayah" id="eqraa" lang="ar" dir="rtl"></div>
+    <p id="sum"></p>
+    <audio id="play" controls></audio>
+    <button class="main" id="next">Next ayah</button>
+  </section>
+  <section id="end" hidden class="card">
+    <h2>Results</h2>
+    <div class="wide"><table id="totals"></table></div>
+    <p id="left"></p>
+    <p>This is one voice and a small number of mistakes. It can show a clear difference, but not an exact percentage.</p>
+    <div class="row"><button class="main" id="zip">Download the results and recordings</button><button id="wipe">Delete everything and start over</button></div>
+    <h2>Each ayah</h2>
+    <div class="wide"><table id="list"></table></div>
+  </section>
+  <p id="say" role="status">Loading the model. The first time takes longer.</p>
+</main>
+<iframe id="app" src="/index.html" title="Eqraa" tabindex="-1" aria-hidden="true" allow="microphone"></iframe>
+<script src="/recorder.js"></script>
+<script type="module">
+import { PLAN, planned, score, totals } from "./manar.js";
+const $ = id => document.getElementById(id), KEY = "eqraa-manar-1";
+const say = (t = "", bad = false) => { $("say").textContent = t; $("say").className = bad ? "bad" : ""; };
+const make = (tag, text = "", name = "") => Object.assign(document.createElement(tag), { textContent: text, className: name });
+let results = JSON.parse(localStorage[KEY] || "[]"), at = 0, suras, eqraa, mic = null, takes = 0, now = null;     // now: Eqraa's marks and the sound of this ayah
+
+// The recordings stay in this browser, in a small database.
+const db = new Promise((ok, no) => {
+  const r = indexedDB.open(KEY, 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("sounds");
+  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+});
+const store = async (how, ...args) => { const s = (await db).transaction("sounds", how === "get" ? "readonly" : "readwrite"), r = s.objectStore("sounds")[how](...args);
+  return new Promise((ok, no) => { s.oncomplete = () => ok(r.result); s.onerror = s.onabort = () => no(s.error); }); };
+
+const sura = n => suras.find(s => s.number === n), words = (s, a) => sura(s).ayat[a - 1].text.split(" ");
+const file = n => `${String(n + 1).padStart(2, "0")}_${PLAN[n].sura}_${PLAN[n].aya}.wav`;
+const show = name => { for (const s of ["start", "ask", "mark", "both", "end"]) $(s).hidden = !name.includes(s); };
+function ayah(el, dress) {
+  const { sura: s, aya } = PLAN[at];
+  el.replaceChildren(...words(s, aya).flatMap((w, n) => [dress(w, n), " "]));
+}
+function open(n) {
+  if (n !== at) takes = 0;
+  at = n; now = null; say();
+  $("count").textContent = `${results.filter(Boolean).length} of ${PLAN.length} done`;
+  if (at < 0) return finish();
+  const item = PLAN[at], count = words(item.sura, item.aya).length, target = planned(item, count);
+  $("where").textContent = `Ayah ${at + 1} of ${PLAN.length}: surah ${item.sura}, ayah ${item.aya}`;
+  $("where").append(" ", Object.assign(make("span", sura(item.sura).name), { lang: "ar", dir: "rtl" }));
+  $("todo").textContent = item.todo + (item.from ? " " : ".");
+  if (item.from) $("todo").append(Object.assign(make("span", words(...item.from).at(-1)), { lang: "ar", dir: "rtl" }));
+  ayah($("text"), (w, n) => make("span", w, target.includes(n) ? "plan" : ""));
+  $("rec").hidden = false;
+  show(["ask"]);
+}
+const following = () => PLAN.findIndex((_, n) => !results[n]);
+
+function finish() {
+  const t = totals(PLAN.map((_, n) => results[n])), line = (tag, cells) => { const r = make("tr"); r.append(...cells.map(c => make(tag, c))); return r; };
+  const of = (key, total = t[key]) => app => `${t[app][key]} of ${total}`;
+  const rows = [["Mistakes caught", of("mistakes")], ["· wrong letters", of("letter")], ["· wrong vowels", of("vowel")], ["· missing or changed words", of("word")],
+    ["Right words marked as wrong", of("false", t.right)], ["Missing tajweed rules noticed", of("tajweed")]];
+  $("totals").replaceChildren(line("th", ["", "Eqraa", "Manar"]), ...rows.map(([name, f]) => line("td", [name, f("eqraa"), f("manar")])));
+  $("left").textContent = t.noAnswer ? `Manar gave no answer for ${t.noAnswer} ayat. They are counted for neither app.` : "";
+  $("list").replaceChildren(line("th", ["#", "Ayah", "Planned", "Eqraa", "Manar"]), ...PLAN.map((p, n) => {
+    const r = results[n], tell = app => !r ? "" : !r[app] ? "no answer" : (s => (p.type === "correct" ? "" : s.caught ? "caught, " : "missed, ") + `${s.false} false`)(score(p, r.count, r[app]));
+    return line("td", [n + 1, `${p.sura}:${p.aya}`, p.type, tell("eqraa"), tell("manar")]);
+  }));
+  show(["end"]);
+}
+
+$("go").onclick = () => open(following());
+$("rec").onclick = async () => {
+  $("rec").disabled = true;
+  try {
+    if (!mic) {
+      say("Wait a moment…");
+      mic = await openMic(x => $("rec").style.setProperty("--voice", Math.min(1, 6 * Math.sqrt(x.reduce((a, b) => a + b * b, 0) / x.length))));
+      $("rec").classList.add("on"); $("rec").textContent = "Done";
+      say("Start Manar too, then recite.");
+    } else {
+      const m = mic, item = PLAN[at]; mic = null;
+      $("rec").classList.remove("on"); $("rec").textContent = "Start reciting"; $("rec").style.removeProperty("--voice");
+      say("Eqraa is checking…");
+      const { bytes } = await closeMic(m);
+      eqraa.pick(item.sura, item.aya);
+      const marks = await eqraa.check(eqraa.readWav(bytes.buffer));       // the app itself, unchanged
+      takes++;
+      now = { bytes, marks: { red: [...marks.words.keys()].sort((a, b) => a - b), notes: [...new Set(marks.notes.map(x => x.w))], added: marks.added, said: marks.said } };
+      mark();
+    }
+  } catch (e) { mic = null; $("rec").classList.remove("on"); $("rec").textContent = "Start reciting";
+    say(e.name === "NotAllowedError" ? "Allow this page to use the microphone, then try again." : e.message, true); }
+  $("rec").disabled = false;
+};
+function mark() {
+  ayah($("manar"), (w, n) => { const b = make("button", w); b.setAttribute("aria-pressed", false);
+    b.onclick = () => { const on = b.classList.toggle("wrong"); b.setAttribute("aria-pressed", on); }; return b; });
+  $("noticed").checked = $("none").checked = false;
+  $("rule").hidden = PLAN[at].type !== "tajweed";
+  $("rec").hidden = true;
+  show(["ask", "mark"]);
+  say();
+}
+$("again").onclick = () => open(at);
+$("save").onclick = async () => {
+  const item = PLAN[at], buttons = [...$("manar").querySelectorAll("button")], count = buttons.length;
+  const manar = $("none").checked ? null : { red: buttons.flatMap((b, n) => b.classList.contains("wrong") ? [n] : []),
+    notes: item.type === "tajweed" && $("noticed").checked ? planned(item, count) : [] };
+  $("save").disabled = true;
+  try {
+    await store("put", now.bytes, at);
+    results[at] = { count, takes, eqraa: now.marks, manar };
+    localStorage[KEY] = JSON.stringify(results);
+    $("count").textContent = `${results.filter(Boolean).length} of ${PLAN.length} done`;
+    const m = now.marks, s = score(item, count, m);
+    ayah($("eqraa"), (w, n) => make("span", w, m.red.includes(n) ? "wrong" : item.type === "tajweed" && m.notes.includes(n) ? "note" : ""));
+    if (m.added.length) $("eqraa").append(make("span", "كلمة زائدة", "added"));
+    $("sum").textContent = (item.type === "correct" ? "" : s.caught ? "It caught the planned mistake. " : "It missed the planned mistake. ")
+      + (s.false ? `False marks: ${s.false}.` : "No false marks.");
+    if ($("play").src) URL.revokeObjectURL($("play").src);
+    $("play").src = URL.createObjectURL(new Blob([now.bytes], { type: "audio/wav" }));
+    $("next").textContent = following() < 0 ? "Show the results" : "Next ayah";
+    show(["both"]); say(); $("next").focus();
+  } catch (e) { say(`Not saved: ${e.message}`, true); }
+  $("save").disabled = false;
+};
+$("next").onclick = () => { $("play").pause(); open(following()); };
+$("zip").onclick = async () => {
+  const enc = new TextEncoder(), done = PLAN.map((p, n) => ({ number: n + 1, ...p, ...results[n], file: file(n) }));
+  const files = [["results.json", enc.encode(JSON.stringify({ made: new Date().toISOString(), totals: totals(PLAN.map((_, n) => results[n])), ayat: done }, null, 1))]];
+  for (let n = 0; n < PLAN.length; n++) { const x = results[n] && await store("get", n); if (x) files.push([file(n), x]); }
+  const a = make("a"); a.href = URL.createObjectURL(zip(files)); a.download = "eqraa_manar_test.zip"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
+$("wipe").onclick = async () => {
+  if ($("wipe").dataset.sure !== "yes") { $("wipe").dataset.sure = "yes"; $("wipe").textContent = "Really delete? Tap again"; return; }
+  await store("clear"); localStorage.removeItem(KEY); location.reload();
+};
+
+try {
+  suras = await (await fetch("ayat.json")).json();
+  const inside = $("app").contentWindow;
+  if (results.some(Boolean)) $("go").textContent = following() < 0 ? "Show the results" : "Continue";
+  $("count").textContent = `${results.filter(Boolean).length} of ${PLAN.length} done`;
+  while (inside.eqraa?.ready === undefined) await new Promise(r => setTimeout(r, 200));
+  if (!inside.eqraa.ready) throw new Error(inside.document.getElementById("say").textContent);
+  eqraa = inside.eqraa;
+  $("rec").disabled = false;
+  say("Eqraa is ready.");
+  window.manar = { eqraa };
+} catch (e) { say(`Eqraa didn't start: ${e.message}`, true); }
+</script>
+</body>
+</html>

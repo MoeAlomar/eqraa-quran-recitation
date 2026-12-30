@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eqraa: listen and label</title>
+<style>
+@font-face { font-family:Quran; src:url("/fonts/quran.woff2"); }
+@font-face { font-family:Body; font-weight:160 700; src:url("/fonts/body-latin.woff2"); }
+@font-face { font-family:Body; font-weight:160 700; src:url("/fonts/body-arabic.woff2"); unicode-range:U+600-6FF; }
+:root { --indigo:#1c2f66; --deep:#14234f; --paper:#f1f4fa; --red:#b9303a; --green:#17694a; --line:#8d9cc4; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; background:var(--paper); color:var(--deep); font:400 1.0625rem/1.6 Body, system-ui, sans-serif; }
+main { max-width:46rem; margin:0 auto; padding:1rem 1.25rem 3rem; display:grid; gap:1.1rem; }
+header { display:flex; flex-wrap:wrap; gap:.6rem 1rem; align-items:center; }
+header .n { margin-inline-end:auto; }
+p { margin:0; }
+button { font:inherit; color:inherit; background:#fff; border:1.5px solid var(--line); border-radius:.6rem; min-height:2.75rem; padding:.4rem 1rem; cursor:pointer; }
+button:disabled { opacity:.4; cursor:default; }
+button[aria-pressed=true], button.on { background:var(--indigo); border-color:var(--indigo); color:#fff; }
+:focus-visible { outline:3px solid var(--indigo); outline-offset:2px; }
+input { font:inherit; padding:.4rem .7rem; border:1.5px solid var(--line); border-radius:.6rem; width:11rem; }
+audio { width:100%; }
+#text { font:2.5rem/2.2 Quran, serif; text-align:center; }
+#text button { font:inherit; line-height:1.7; background:none; border:0; padding:0 .35rem; min-height:0; border-radius:.5rem; }
+#text .look { text-decoration:underline dotted 3px; text-underline-offset:.5em; }
+#text .wrong { color:var(--red); }
+#text .open { background:#dfe6f6; }
+#text .now { background:var(--indigo); color:#fff; }
+.row { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
+#answers button { flex:1 1 11rem; min-height:3.2rem; font-weight:600; }
+#word { background:#fff; border-radius:.8rem; padding:1rem; display:grid; gap:.9rem; }
+.ar { font:1.5rem/1.6 Quran, serif; min-width:3rem; }
+#word .changed { border-color:var(--red); color:var(--red); }
+#word .changed[aria-pressed=true] { background:var(--red); color:#fff; }
+#note { min-height:1.6rem; }
+#note.bad { color:var(--red); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <span class="n" id="count"></span>
+    <button id="words" aria-pressed="true">Words</button>
+    <button id="ra" aria-pressed="false">Heavy or light ر</button>
+    <label>Listener <input id="by" maxlength="40" autocomplete="off"></label>
+  </header>
+  <div id="clip" hidden>
+    <p id="task"></p>
+    <div id="text" lang="ar" dir="rtl"></div>
+    <audio id="play" controls></audio>
+    <div id="word" hidden>
+      <div class="row" dir="rtl" id="letters"></div>
+      <div id="letter" hidden>
+        <p>It was said as this letter:</p>
+        <div class="row" dir="rtl" id="said"></div>
+        <p>With this vowel:</p>
+        <div class="row" dir="rtl" id="vowel"></div>
+        <button id="single">The shaddah was missing</button>
+      </div>
+      <button id="other">The word was left out, or something else was said</button>
+    </div>
+    <div class="row" id="answers"></div>
+    <div class="row"><button id="back">Back</button><button id="skip">Skip for now</button></div>
+  </div>
+  <p id="note" role="status"></p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const LETTERS = [..."ءبتثجحخدذرزسشصضطظعغفقكلمنهوي"], VOWELS = {"\u064e":"fatha", "\u064f":"damma", "\u0650":"kasra", "":"no vowel"};
+let mode = "words", clip = null, label, open = null, at = null, now = 0;
+$("by").value = localStorage.by || "";
+$("by").onchange = () => { localStorage.by = $("by").value.trim(); };
+
+function button(text, click, on = false, name = "") {
+  const b = document.createElement("button");
+  b.textContent = text; b.className = name; b.setAttribute("aria-pressed", on); b.onclick = click;
+  return b;
+}
+function note(text = "", bad = false) { $("note").textContent = text; $("note").className = bad ? "bad" : ""; }
+const ras = () => clip.letters.flatMap((l, k) => l.letter === "ر" ? [k] : []);
+
+async function next(place = "") {
+  const c = await (await fetch(`/clip/${mode}?${place}`)).json();
+  open = at = null; now = 0;
+  $("count").textContent = `${c.done} of ${c.of} done`;
+  clip = c.clip ? c : null;
+  $("clip").hidden = !clip;
+  if (!clip) { note(c.of ? "Everything is labelled. Next: python dataset/make_tables.py" : "Nothing to hear yet. Run sort_clips.py first."); $("play").pause(); return; }
+  const l = c.label;
+  label = {changes: structuredClone(l.changes || {}), other: [...(l.other || [])], ra: {...(l.ra || {})}};
+  $("play").src = `/wav/${c.voice}/${c.clip}`;
+  $("play").play().catch(() => {});
+  draw();
+}
+function draw() {
+  const wrong = new Set([...Object.keys(label.changes).map(k => clip.letters[k].word), ...label.other]);
+  const ra = mode === "ra", k = ra ? ras()[now] : null;
+  $("task").textContent = ra ? `Surah ${clip.ayah}. The marked word: is its ر heavy or light? (${now + 1} of ${ras().length})`
+    : `Surah ${clip.ayah}. Hear the whole ayah. Tap a word that was said wrong.` + (clip.look.length ? " Listen closely to the underlined words." : "");
+  $("text").replaceChildren(...clip.text.split(" ").flatMap((w, n) => {
+    const b = button(w, () => { if (!ra) { open = open === n ? null : n; at = null; draw(); } }, false,
+      [!ra && clip.look.includes(n) && "look", !ra && wrong.has(n) && "wrong", open === n && "open", ra && clip.letters[k].word === n && "now"].filter(Boolean).join(" "));
+    b.removeAttribute("aria-pressed");
+    return [b, " "];
+  }));
+  $("word").hidden = open === null;
+  if (open !== null) drawWord();
+  if (ra) {
+    const word = ras().filter(x => clip.letters[x].word === clip.letters[k].word);
+    if (word.length > 1) $("task").textContent += ` This word has ${word.length}. This is ر number ${word.indexOf(k) + 1}.`;
+    $("answers").replaceChildren(...[["heavy", "Heavy (مفخّمة)"], ["light", "Light (مرقّقة)"], ["unsure", "Not sure"]].map(([v, t]) =>
+      button(t, () => { label.ra[k] = v; if (now + 1 < ras().length) { now++; draw(); } else send({ra: label.ra}); }, label.ra[k] === v)));
+  } else {
+    const bad = wrong.size > 0, was = clip.label.verdict;
+    $("answers").replaceChildren(
+      button("All correct", () => send({verdict: "right"}), was === "right" && !bad),
+      button("Save the mistakes", () => send({verdict: "wrong", changes: label.changes, other: label.other}), was === "wrong"),
+      button("Not clear, leave it out", () => send({verdict: "unclear"}), was === "unclear"));
+    $("answers").children[0].disabled = bad;
+    $("answers").children[1].disabled = !bad;
+  }
+  $("back").disabled = clip.at === 0 && !(ra && now);
+}
+function change(key, value, same) {
+  const c = {...label.changes[at]};
+  if (same) delete c[key]; else c[key] = value;
+  if (Object.keys(c).length) label.changes[at] = c; else delete label.changes[at];
+  draw();
+}
+function drawWord() {
+  const other = label.other.includes(open);
+  $("letters").replaceChildren(...clip.letters.flatMap((l, k) => l.word !== open ? [] : [
+    button((label.changes[k]?.letter ?? l.letter) + (label.changes[k]?.vowel ?? l.vowel) || "—", () => { at = at === k ? null : k; draw(); }, at === k, "ar" + (label.changes[k] ? " changed" : ""))]));
+  $("letters").hidden = other;
+  $("letter").hidden = other || at === null;
+  $("other").setAttribute("aria-pressed", other);
+  $("other").onclick = () => {
+    label.other = other ? label.other.filter(w => w !== open) : [...label.other, open];
+    if (!other) for (const k in label.changes) if (clip.letters[k].word === open) delete label.changes[k];
+    at = null; draw();
+  };
+  if (other || at === null) return;
+  const l = clip.letters[at], c = label.changes[at] || {};
+  $("said").replaceChildren(...LETTERS.map(x => button(x, () => change("letter", x, x === l.letter), (c.letter ?? l.letter) === x, "ar")),
+    button("left out", () => change("letter", "", false), c.letter === ""));
+  $("vowel").replaceChildren(...Object.entries(VOWELS).map(([v, name]) => button(name, () => change("vowel", v, v === l.vowel), (c.vowel ?? l.vowel) === v)));
+  $("single").hidden = !l.double;
+  $("single").setAttribute("aria-pressed", !!c.single);
+  $("single").onclick = () => change("single", true, !!c.single);
+}
+async function send(answer) {
+  if (!$("by").value.trim()) { note("Write who is listening first.", true); $("by").focus(); return; }
+  const r = await fetch(`/label/${clip.voice}/${clip.clip}`, {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({...answer, by: $("by").value})}).catch(() => null);
+  if (!r?.ok) { note(r ? (await r.json()).error : "Not saved. Is listen_page.py still running?", true); return; }
+  note("Saved.");
+  next(clip.label.verdict && mode === "words" || clip.label.ra && mode === "ra" ? clip.at + 1 : "");
+}
+$("back").onclick = () => { if (mode === "ra" && now) { now--; draw(); } else next(clip.at - 1); };
+$("skip").onclick = () => next(clip.at + 1);
+for (const m of ["words", "ra"]) $(m).onclick = () => {
+  mode = m; for (const x of ["words", "ra"]) $(x).setAttribute("aria-pressed", x === m);
+  note(); next();
+};
+next();
+</script>
+</body>
+</html>
