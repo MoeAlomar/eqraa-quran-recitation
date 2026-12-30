@@ -11,7 +11,7 @@
 @font-face { font-family:Title; src:url("/fonts/title-arabic.woff2"); }
 @font-face { font-family:Body; font-weight:160 700; src:url("/fonts/body-latin.woff2"); }
 @font-face { font-family:Body; font-weight:160 700; src:url("/fonts/body-arabic.woff2"); unicode-range:U+600-6FF; }
-:root { --indigo:#1c2f66; --deep:#14234f; --gold:#ecc979; --silver:#b9c6e2; --paper:#f1f4fa; --red:#c5303a; }
+:root { --indigo:#1c2f66; --deep:#14234f; --gold:#ecc979; --silver:#b9c6e2; --paper:#f1f4fa; --red:#c5303a; --green:#1b7443; }
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
 body { margin:0; min-height:100dvh; background:var(--paper); color:var(--deep); font:400 1.0625rem/1.7 Body, system-ui, sans-serif;
@@ -33,14 +33,15 @@ main { padding-block:1.5rem; display:grid; align-content:center; gap:1.25rem; }
 #text { font:clamp(1.8rem, 5.2vw, 2.7rem)/2.3 Quran, serif; text-align:center; text-wrap:pretty; }
 #text .n { font:400 .95rem/1 Body; display:inline-grid; place-content:center; min-width:1.9rem; height:1.9rem; padding-inline:.35rem;
   border:1.5px solid var(--indigo); border-radius:1rem; vertical-align:middle; margin-inline:.35rem; }
-#text .w { border-radius:.3rem; }
+#text .w { border-radius:.3rem; scroll-margin-block:7rem; }
+#text .good { color:var(--green); }
 #text .wrong { color:var(--red); background:linear-gradient(#f7d9da, #f7d9da) center 65%/100% 62% no-repeat; }
 #text .wrong[role=button] { cursor:pointer; }
 #text .open { outline:2px solid var(--red); outline-offset:.05em; }
 #text .bad { text-decoration:underline; text-decoration-thickness:.09em; text-underline-offset:.5em; }
 #text .skipped { opacity:.4; }
 #text .added { font:600 .85rem/1 Body; color:#fff; background:var(--red); padding:.3rem .6rem; border-radius:1rem; vertical-align:middle; }
-.hide #text .w { visibility:hidden; }
+.hide #text .w:not(.good, .wrong) { visibility:hidden; }
 #result, #why { text-align:center; }
 #why { font-weight:600; }
 #result strong { font-weight:600; }
@@ -102,11 +103,11 @@ details p { margin-top:.5rem; } details a { color:inherit; }
 
 <script src="/recorder.js"></script>
 <script type="module">
-import { load, listen, readWav } from "/engine.js";
-import { check as compare, join, pairVowels } from "./follow.js";
+import { load, listen, listener, resampler, readWav } from "/engine.js";
+import { check as compare, forgiveStart, join, live, pairVowels } from "./follow.js";
 const $ = id => document.getElementById(id), say = t => $("say").textContent = t;
 const digits = n => n.toLocaleString("ar-SA-u-nu-arab");
-let suras, mic, ready = false, last = null, url = null;     // last: the marks now on the screen
+let suras, mic, colours = null, ready = false, last = null, url = null;     // last: the marks now on the screen
 
 const range = () => ({ s: suras[$("sura").value], from: +$("from").value, to: +$("to").value });
 const option = (value, text) => Object.assign(document.createElement("option"), { value, textContent: text });
@@ -167,6 +168,7 @@ function draw() {
       Object.assign(el, { role: "button", tabIndex: 0, onclick: () => explain(el, w, found, all),
         onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.click(); } } });
     }
+    else if (last && n >= last.start && n < last.end) el.classList.add("good");
     if (last && (n < last.start || n >= last.end)) el.classList.add("skipped");
     text.append(el, " ");
     if (all.words[n + 1]?.ayah !== w.ayah) text.append(span("n", digits(from + w.ayah + 1)), " ");
@@ -184,19 +186,58 @@ function draw() {
   $("result").hidden = false;
 }
 
+const chosen = () => { const { s, from, to } = range(); return join(s.ayat.slice(from, to + 1)); };
+// What was heard, split into consonants and their vowels
+function heard(text, all) {
+  const pairs = pairVowels(text);
+  return [pairs.map(p => p[0]).join(""), { ...all, vowels: { want: all.vowels, said: pairs.map(p => p[1]) } }];
+}
 // audio -> marks for the ayat on the screen
 async function check(audio) {
-  const { s, from, to } = range(), all = join(s.ayat.slice(from, to + 1));
-  const pairs = pairVowels((await listen(audio)).text), said = pairs.map(p => p[0]).join("");
-  const vowels = { want: all.vowels, said: pairs.map(p => p[1]) };
-  const marks = compare(all.want, all.word, said, { ...all, vowels });
-  // Anything before the first word may be the isti'adha or the basmala, so it isn't an added word.
-  marks.added = marks.added.filter(w => w !== 0);
-  const first = marks.words.get(0)?.filter(m => m.kind !== "extra" || m.k !== null);
-  if (first && !first.length) marks.words.delete(0);
-  return { ...marks, said };
+  const all = chosen(), [said, options] = heard((await listen(audio)).text, all);
+  return { ...forgiveStart(compare(all.want, all.word, said, options)), said };
 }
-window.eqraa = { check, show: marks => { clear(); last = marks; draw(); }, readWav, pick: (sura, from, to = from) => {     // for tests: the tests' own recordings
+
+// Colour the words while the reciter is still speaking. hear(samples) takes the microphone's pieces, stop() ends it.
+// The colours are a first answer. The whole recording is checked again at the end.
+const PIECE = 8320, QUIET = 20, LATE = 5;       // samples per turn (0.52 s); rows of 40 ms without a new sound; seconds behind
+function liveColours(rate) {
+  const all = chosen(), words = [...$("text").querySelectorAll(".w")], ear = listener(), slower = resampler(rate);
+  let waiting = [], count = 0, stopped = false, working = null;
+  function colour(colours) {
+    words.forEach((el, n) => {
+      const c = colours.get(n), was = el.classList.contains("good") || el.classList.contains("wrong");
+      el.classList.toggle("good", c === true);
+      el.classList.toggle("wrong", c === false);
+      if (c !== undefined && !was) el.scrollIntoView({ block: "nearest" });
+    });
+  }
+  async function work() {
+    try {
+      while (!stopped && count >= PIECE) {
+        // A slow phone can fall behind. Then we stop colouring, and the check at the end still works.
+        if (count > LATE * 16000) { stopped = true; colour(new Map()); document.body.classList.remove("hide"); say("هذا الجهاز بطيء، فستظهر الألوان بعد أن تنتهي."); break; }
+        const x = new Float32Array(count);
+        let at = 0; for (const p of waiting) { x.set(p, at); at += p.length; }
+        waiting = [x.slice(PIECE)]; count -= PIECE;
+        const { text, still } = await ear.push(x.subarray(0, PIECE)), [said, options] = heard(text, all);
+        if (!stopped) colour(live(all.want, all.word, said, options, still >= QUIET));
+        await new Promise(r => setTimeout(r));          // let the page draw
+      }
+    } catch (e) { stopped = true; console.error(e); }
+    working = null;
+  }
+  return {
+    hear(x) {
+      if (stopped) return;
+      const y = slower(x);
+      waiting.push(y); count += y.length;
+      if (count >= PIECE) working ||= work();
+    },
+    async stop() { stopped = true; await working; ear.close(); },
+  };
+}
+window.eqraa = { check, liveColours, show: marks => { clear(); last = marks; draw(); }, readWav, pick: (sura, from, to = from) => {     // for tests: the tests' own recordings
   pickSura(suras.findIndex(s => s.number === sura)); pickAyat(from - 1, to - 1); } };
 
 const problems = { short: "التسجيل قصير جدًا. أعد التلاوة.", silent: "لم أسمع صوتًا. تأكد من الميكروفون.",
@@ -212,7 +253,13 @@ $("rec").onclick = async () => {
       clear();
       busy(true);
       say("انتظر لحظة…");
-      mic = await openMic(x => $("rec").style.setProperty("--voice", Math.min(1, 6 * Math.sqrt(x.reduce((a, b) => a + b * b, 0) / x.length))));
+      const early = [];                       // sound that arrives before openMic is done
+      mic = await openMic(x => {
+        $("rec").style.setProperty("--voice", Math.min(1, 6 * Math.sqrt(x.reduce((a, b) => a + b * b, 0) / x.length)));
+        if (colours) colours.hear(x); else early.push(x);
+      });
+      colours = liveColours(mic.ctx.sampleRate);
+      early.forEach(colours.hear);
       document.body.classList.toggle("hide", $("hide").checked);
       $("rec").classList.add("on");
       $("rec").textContent = "انتهيت";
@@ -226,7 +273,9 @@ $("rec").onclick = async () => {
     $("rec").textContent = "ابدأ التلاوة";
     say("أراجع تلاوتك…");
     try {
-      const { bytes } = await closeMic(m), marks = await check(readWav(bytes.buffer));
+      const ear = colours;
+      colours = null;
+      const [{ bytes }] = await Promise.all([closeMic(m), ear.stop()]), marks = await check(readWav(bytes.buffer));
       document.body.classList.remove("hide");
       busy(false);
       clear();

@@ -23,7 +23,8 @@ export function pairVowels(sounds) {
 
 // The best way through the ayah: steps of [place in the ayah or null, what was heard or null], or "back" for a jump.
 // A consonant that was heard also has its place in `said`. `ends`: places where another ayah starts, so one may stop there.
-export function follow(want, word, said, ends = []) {
+// `open`: the reciter is still speaking, so the path may end anywhere at no price.
+export function follow(want, word, said, ends = [], open = false) {
   const n = want.length, m = said.length, w = n + 1;
   const first = [], late = new Set();
   for (let i = 0; i < n; i++) if (!i || word[i] !== word[i - 1]) {
@@ -57,10 +58,11 @@ export function follow(want, word, said, ends = []) {
   const steps = [];
   let j = m, i = n;
   if (m) for (const e of ends) if (s[m * w + e] - JUMP > s[m * w + i] - (i < n ? JUMP : 0)) i = e;
+  if (open) for (let e = i = 0; e <= n; e++) if (s[m * w + e] > s[m * w + i]) i = e;
   const end = i;
   while (step[j * w + i]) {
     const h = step[j * w + i], before = from[j * w + i];
-    if (h === START) return i < end ? { steps: steps.reverse(), start: i, end } : follow(want, word, said);
+    if (h === START) return i < end ? { steps: steps.reverse(), start: i, end } : follow(want, word, said, [], open);
     steps.push(h === BACK ? "back" : h === MISSING ? [i - 1, null] : h === EXTRA ? [null, said[j - 1]] : [i - 1, said[j - 1], j - 1]);
     if (h === PAIR || h === EXTRA) j--;
     i = before;
@@ -123,8 +125,8 @@ export function judge(want, word, said, { also = {}, ends = [], vowels = null } 
 // The rule of word_test/verse.py: any difference from the recited ayah makes the whole word wrong.
 // {words: Map of word -> [{kind, want, heard, k}], added, start, end}. kind: word, letter, extra or vowel. k: the place in the
 // ayah, or null for sounds before or after the word. `forms`: every correct way of saying each word, so tajweed isn't judged.
-export function check(want, word, said, { forms, vowels, also = {}, ends = [] }) {
-  const { steps, start, end } = follow(want, word, said, ends);
+export function check(want, word, said, { forms, vowels, also = {}, ends = [], open = false }) {
+  const { steps, start, end } = follow(want, word, said, ends, open);
   const readings = new Map(), size = new Map(), added = [], words = new Map();
   for (const w of word) size.set(w, (size.get(w) || 0) + 1);
   let now = new Map(), last = null, run = "", place = start;
@@ -171,7 +173,37 @@ export function check(want, word, said, { forms, vowels, also = {}, ends = [] })
     const found = all.map(r => [...(fits(r.core, w) ? r.bad.filter(m => m.kind === "vowel") : r.bad), ...beside(w, r)]);
     if (found.every(f => f.length)) words.set(w, found.reduce((a, b) => b.length < a.length ? b : a));
   }
-  return { words, added, start: word[start] ?? 0, end: word[end] ?? word.at(-1) + 1 };
+  return { words, added, start: word[start] ?? 0, end: word[end] ?? word.at(-1) + 1, steps, place: end };
+}
+
+// Anything before the first word may be the isti'adha or the basmala, so it isn't a mistake.
+export function forgiveStart(marks) {
+  marks.added = marks.added.filter(w => w !== 0);
+  const first = marks.words.get(0);
+  if (first?.every(m => m.kind === "extra" && m.k === null)) marks.words.delete(0);
+  return marks;
+}
+
+// Colours for the words while someone is still reciting: a Map of word -> true (right) or false (wrong). A word that isn't
+// finished has none. `quiet`: nothing new was heard for a moment, so the last whole word is finished too.
+// Right is shown as soon as the whole word was heard. Wrong waits until 3 consonants in a row match and 2 of them are in later
+// words, because only then is it sure where the reciter is. A colour can still change, for example after a correction.
+export function live(want, word, said, options, quiet) {
+  const colours = new Map();
+  if (!said) return colours;
+  const { words, steps, start, place } = forgiveStart(check(want, word, said, { ...options, ends: [], open: true }));
+  if (!place) return colours;
+  const tail = [];                                              // the words of the last consonants that match in a row
+  for (let k = steps.length - 1; k >= 0 && Array.isArray(steps[k]) && steps[k][0] !== null && steps[k][1] === want[steps[k][0]]; k--)
+    tail.push(word[steps[k][0]]);
+  const whole = place === want.length || word[place] !== word[place - 1], last = word[place - 1];
+  const { vowels } = options, open = vowels.want[place - 1] && !vowels.said[said.length - 1];     // its last vowel may still come
+  for (let w = start; w <= last; w++) {
+    if (w === last && !whole) break;
+    if (words.has(w)) { if (quiet || (tail.length >= 3 && tail.filter(x => x > w).length >= 2)) colours.set(w, false); }
+    else if (w < last || quiet || !open) colours.set(w, true);
+  }
+  return colours;
 }
 
 // Several ayat of one sura as one text. Words are counted through all of them.

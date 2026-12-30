@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { check, consonants, join, judge, pairVowels } from "./follow.js";
+import { check, live, consonants, join, judge, pairVowels } from "./follow.js";
 const read = name => JSON.parse(readFileSync(new URL(name, import.meta.url)));
 const word = [0, 0, 0, 1, 1, 1, 1, 2, 2], want = "بتثجحخدرز";      // made-up sounds, not Quran text
 
@@ -66,4 +66,27 @@ test("no mark on a perfect recitation of every ayah and whole suras", () => {
     const m = check(a.want, a.word, a.want, { ...a, vowels: { want: a.vowels, said: a.vowels } });
     assert.deepEqual([[...m.words], m.added, m.start, m.end], [[], [], 0, a.words.length], s.name);
   }
+});
+test("colours while reciting: every correct word turns green once and stays green", () => {
+  for (const s of read("ayat.json").slice(20)) for (const ayah of s.ayat) {
+    const a = join([ayah]), done = new Set();
+    for (let k = 1; k <= a.want.length; k++) {
+      const vowels = { want: a.vowels, said: a.vowels.slice(0, k) };
+      const now = live(a.want, a.word, a.want.slice(0, k), { ...a, vowels }, k === a.want.length);
+      for (const [w, ok] of now) { assert.ok(ok, `${s.name} ${ayah.text}, word ${w}, after ${k}`); done.add(w); }
+      for (const w of done) assert.ok(now.has(w));
+    }
+    assert.equal(done.size, a.words.length);
+  }
+});
+test("colours while reciting: a wrong word waits for the next words, or for a pause", () => {
+  const forms = [["بتث"], ["جحخ"], ["درز"]], w = [0, 0, 0, 1, 1, 1, 2, 2, 2], none = { want: Array(9).fill(""), said: [] };
+  const now = (said, quiet = false) => [...live("بتثجحخدرز", w, said, { forms, vowels: none }, quiet)];
+  assert.deepEqual(now("بت"), []);
+  assert.deepEqual(now("بتث"), [[0, true]]);
+  assert.deepEqual(now("بتثجفخ"), [[0, true]]);
+  assert.deepEqual(now("بتثجفخ", true), [[0, true], [1, false]]);
+  assert.deepEqual(now("بتثجفخدر"), [[0, true], [1, false]]);
+  assert.deepEqual(now("بتثدرز"), [[0, true], [1, false], [2, true]]);                       // forgotten
+  assert.deepEqual(now("بتثجفخدربتثجحخ"), [[0, true], [1, true]].concat(now("بتثجفخدربتثجحخ").slice(2)));   // corrected
 });
