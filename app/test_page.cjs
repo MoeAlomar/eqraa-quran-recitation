@@ -59,8 +59,9 @@ const type = p => p.endsWith(".js") ? "text/javascript" : p.endsWith(".json") ? 
   assert.equal(await during(ends(1)), "gg".padEnd(total, "-"));
   assert.match(await during(ends(2), ends(2) - 1), /^gg-+$/);                     // wrong, but not sure yet
   assert.match(await during(ends(4), ends(2) - 1), /^ggr/);
+  if (process.argv[3]) await page.screenshot({ path: process.argv[3] });
+  assert.match(await during(ends(1)), /^ggr/);                                     // keeps its colour
   assert.equal(await during(all, undefined, 20), "g".repeat(total));               // corrected
-  if (process.argv[3]) { await during(ends(4), ends(2) - 1); await page.screenshot({ path: process.argv[3] }); }
   await page.evaluate(() => ear.stop());
   assert.ok(await page.evaluate(() => window.earClosed));
   await recite("letter");
