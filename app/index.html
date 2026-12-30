@@ -35,11 +35,14 @@ main { padding-block:1.5rem; display:grid; align-content:center; gap:1.25rem; }
   border:1.5px solid var(--indigo); border-radius:1rem; vertical-align:middle; margin-inline:.35rem; }
 #text .w { border-radius:.3rem; }
 #text .wrong { color:var(--red); background:linear-gradient(#f7d9da, #f7d9da) center 65%/100% 62% no-repeat; }
-#text .bad { color:var(--red); text-decoration:underline; text-decoration-thickness:.09em; text-underline-offset:.5em; }
+#text .wrong[role=button] { cursor:pointer; }
+#text .open { outline:2px solid var(--red); outline-offset:.05em; }
+#text .bad { text-decoration:underline; text-decoration-thickness:.09em; text-underline-offset:.5em; }
 #text .skipped { opacity:.4; }
 #text .added { font:600 .85rem/1 Body; color:#fff; background:var(--red); padding:.3rem .6rem; border-radius:1rem; vertical-align:middle; }
 .hide #text .w { visibility:hidden; }
-#result { text-align:center; }
+#result, #why { text-align:center; }
+#why { font-weight:600; }
 #result strong { font-weight:600; }
 #extra { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:.5rem 1rem; }
 #extra a { color:inherit; padding:.6rem 0; text-underline-offset:.3em; }
@@ -57,7 +60,7 @@ footer { background:#fff; border-top:1px solid #d5dcec; padding-block:1rem max(1
 details { margin-top:.6rem; font-size:.9rem; } summary { cursor:pointer; text-align:center; }
 details p { margin-top:.5rem; } details a { color:inherit; }
 .notice { font-size:1.0625rem; text-align:center; margin-top:.5rem; }
-@media (max-width:34rem) { h1 { flex-basis:100%; } header label { flex:1; white-space:nowrap; } header label:first-of-type { flex-basis:100%; } header select { flex:1; min-width:0; } #controls button { padding-inline:.5rem; } }
+@media (max-width:34rem) { h1 { flex-basis:100%; } header label { flex:1; white-space:nowrap; } header label:first-of-type { flex-basis:100%; } header select { flex:1; min-width:0; } #controls button { padding-inline:.5rem; } #controls { gap:.4rem; } #rec { min-width:9rem; } }
 @media (prefers-reduced-motion:reduce) { #rec { transition:none; } }
 </style>
 <script type="importmap">{"imports": {
@@ -75,6 +78,7 @@ details p { margin-top:.5rem; } details a { color:inherit; }
 <main class="in">
   <div id="text"></div>
   <p id="result" role="status" hidden></p>
+  <p id="why" role="status" hidden></p>
   <div id="extra" hidden><audio id="play" controls></audio><a id="save">احفظ التسجيل</a></div>
 </main>
 
@@ -87,7 +91,6 @@ details p { margin-top:.5rem; } details a { color:inherit; }
   <p id="say" role="status">يجري تحميل النموذج. أول مرة تأخذ وقتًا أطول.</p>
   <div class="options">
     <label><input id="hide" type="checkbox"> أخفِ الآيات وأنا أتلو</label>
-    <label><input id="letters" type="checkbox" checked> أظهر أخطاء الحروف والحركات</label>
   </div>
   <p class="notice">هذا المعلّم القرآني نموذج ذكاء اصطناعي قد يخطئ؛ فهو للإعانة فقط ولا يُعتمد عليه، وليس بديلاً عن معلّمٍ مُتقِنٍ مُجاز؛ لأنّ القرآن لا يُؤخذ إلا بالمشافهة.</p>
   <details><summary>عن الأداة</summary>
@@ -100,7 +103,7 @@ details p { margin-top:.5rem; } details a { color:inherit; }
 <script src="/recorder.js"></script>
 <script type="module">
 import { load, listen, readWav } from "/engine.js";
-import { join, judge, pairVowels } from "./follow.js";
+import { check as compare, join, pairVowels } from "./follow.js";
 const $ = id => document.getElementById(id), say = t => $("say").textContent = t;
 const digits = n => n.toLocaleString("ar-SA-u-nu-arab");
 let suras, mic, ready = false, last = null, url = null;     // last: the marks now on the screen
@@ -120,7 +123,7 @@ function pickAyat(from, to) {
 }
 function clear() {
   last = null;
-  $("result").hidden = $("extra").hidden = true;
+  $("result").hidden = $("extra").hidden = $("why").hidden = true;
   $("play").pause();
   draw();
   const { s, from, to } = range();
@@ -139,15 +142,31 @@ function drawWord(word, bad) {
   }
   return out;
 }
+const vowelNames = { "\u064e": "فتحة", "\u064f": "ضمة", "\u0650": "كسرة" };
+// What was heard, in words. The word itself is never written in a wrong form.
+function reason({ kind, want, heard, k }, all) {
+  if (kind === "word") return heard ? "سمعت كلمة أخرى مكانها" : "لم أسمعها";
+  if (kind === "extra") return `سمعت زيادة: ${[...heard].join(" ")}`;
+  if (kind === "vowel") return `سمعت ${vowelNames[heard]} بدل ال${vowelNames[want]} على حرف ${all.want[k]}`;
+  return heard ? `سمعت ${heard} بدل ${want}` : `لم أسمع حرف ${want}`;
+}
+function explain(el, word, found, all) {
+  $("text").querySelector(".open")?.classList.remove("open");
+  el.classList.add("open");
+  $("why").textContent = `${word.text}: ${found.map(m => reason(m, all)).join("، ")}.`;
+  $("why").hidden = false;
+}
 function draw() {
   const { s, from, to } = range(), all = join(s.ayat.slice(from, to + 1)), text = $("text");
-  const show = last && $("letters").checked, letters = show ? last.letters : [], vowels = show ? last.vowels : [];
-  const under = [...letters, ...vowels].map(k => all.where[k]);
   text.replaceChildren();
   all.words.forEach((w, n) => {
     if (last?.added.includes(n)) text.append(span("added", "كلمة زائدة"), " ");
-    const el = drawWord(w, under.filter(l => l.ayah === w.ayah).map(l => l.at));
-    if (last?.wrong.includes(n)) el.classList.add("wrong");
+    const found = last?.words.get(n), el = drawWord(w, (found || []).filter(m => m.k !== null).map(m => all.where[m.k].at));
+    if (found) {
+      el.classList.add("wrong");
+      Object.assign(el, { role: "button", tabIndex: 0, onclick: () => explain(el, w, found, all),
+        onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.click(); } } });
+    }
     if (last && (n < last.start || n >= last.end)) el.classList.add("skipped");
     text.append(el, " ");
     if (all.words[n + 1]?.ayah !== w.ayah) text.append(span("n", digits(from + w.ayah + 1)), " ");
@@ -159,11 +178,9 @@ function draw() {
     const a = from + all.words[last.end].ayah + 1, b = to + 1;
     parts.push(a === b ? `لم تُتلَ الآية ${digits(a)}` : `لم تُتلَ الآيات من ${digits(a)} إلى ${digits(b)}`);
   }
-  if (last.wrong.length) parts.push(`كلمات خاطئة أو منسية: ${digits(last.wrong.length)}`);
+  if (last.words.size) parts.push(`كلمات خاطئة أو منسية: ${digits(last.words.size)}`);
   if (last.added.length) parts.push(`كلمات زائدة: ${digits(last.added.length)}`);
-  if (letters.length) parts.push(`حروف خاطئة: ${digits(letters.length)}`);
-  if (vowels.length) parts.push(`حركات خاطئة: ${digits(vowels.length)}`);
-  $("result").textContent = parts.length ? parts.join("، ") : "لم ألحظ خطأ.";
+  $("result").textContent = (parts.length ? parts.join("، ") : "لم ألحظ خطأ.") + (last.words.size ? ". اضغط على الكلمة الحمراء لترى ما سمعته." : "");
   $("result").hidden = false;
 }
 
@@ -172,12 +189,14 @@ async function check(audio) {
   const { s, from, to } = range(), all = join(s.ayat.slice(from, to + 1));
   const pairs = pairVowels((await listen(audio)).text), said = pairs.map(p => p[0]).join("");
   const vowels = { want: all.vowels, said: pairs.map(p => p[1]) };
-  const marks = judge(all.want, all.word, said, { also: all.also, ends: all.ends, vowels });
+  const marks = compare(all.want, all.word, said, { ...all, vowels });
   // Anything before the first word may be the isti'adha or the basmala, so it isn't an added word.
   marks.added = marks.added.filter(w => w !== 0);
+  const first = marks.words.get(0)?.filter(m => m.kind !== "extra" || m.k !== null);
+  if (first && !first.length) marks.words.delete(0);
   return { ...marks, said };
 }
-window.eqraa = { check, readWav, pick: (sura, from, to = from) => {     // for tests: the tests' own recordings
+window.eqraa = { check, show: marks => { clear(); last = marks; draw(); }, readWav, pick: (sura, from, to = from) => {     // for tests: the tests' own recordings
   pickSura(suras.findIndex(s => s.number === sura)); pickAyat(from - 1, to - 1); } };
 
 const problems = { short: "التسجيل قصير جدًا. أعد التلاوة.", silent: "لم أسمع صوتًا. تأكد من الميكروفون.",
@@ -227,7 +246,6 @@ $("rec").onclick = async () => {
 $("sura").onchange = () => pickSura(+$("sura").value);
 $("from").onchange = () => pickAyat(+$("from").value, +$("to").value);
 $("to").onchange = () => pickAyat(Math.min(+$("from").value, +$("to").value), +$("to").value);
-$("letters").onchange = draw;
 $("next").onclick = () => {
   const { s, to } = range();
   if (to + 1 < s.ayat.length) pickAyat(to + 1, to + 1); else pickSura(+$("sura").value + 1);

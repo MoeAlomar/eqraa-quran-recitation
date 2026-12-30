@@ -1,0 +1,52 @@
+// Test index.html with a stand-in for the model: node app/test_page.cjs [screenshot.png]
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path");
+const ROOT = path.join(__dirname, ".."), app = f => fs.readFileSync(path.join(__dirname, f));
+const files = { "/": app("index.html"), "/follow.js": app("follow.js"), "/ayat.json": app("ayat.json"),
+  "/recorder.js": fs.readFileSync(path.join(ROOT, "swap_test/recorder.js")),
+  "/engine.js": "export async function load() {} export async function listen() { return { text: window.heard ?? '', frames: 1 }; } export const readWav = x => x;" };
+const type = p => p.endsWith(".js") ? "text/javascript" : p.endsWith(".json") ? "application/json" : "text/html";
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.BROWSER_PATH || undefined });
+  const page = await (await browser.newContext({ viewport: { width: 360, height: 760 }, deviceScaleFactor: 2 })).newPage();
+  page.on("pageerror", e => { console.error(e); process.exitCode = 1; });
+  await page.route("**/*", r => {
+    const p = new URL(r.request().url()).pathname, font = p.startsWith("/fonts/") && path.join(ROOT, "fast_test", p);
+    const body = files[p] ?? (font && fs.existsSync(font) ? fs.readFileSync(font) : null);
+    return body ? r.fulfill({ body, contentType: font ? "font/woff2" : type(p) }) : r.fulfill({ status: 404 });
+  });
+  await page.goto("http://localhost/");
+  await page.waitForFunction(() => window.eqraa?.ready);
+  // Al-Fil 105:1. The sounds come from ayat.json, and one of them is changed.
+  const recite = change => page.evaluate(async change => {
+    const s = 105;
+    eqraa.pick(s, 1);
+    const suras = window.suras, ayah = suras.find(x => x.number === s).ayat[0];
+    const said = [...ayah.want].map((c, k) => [c, ayah.vowels[k]]);
+    if (change === "vowel") { const k = said.findIndex(x => x[1] === "\u064e"); said[k][1] = "\u0650"; }
+    if (change === "letter") said[said.length - 1][0] = "ر";
+    if (change === "extra") said.splice(ayah.word.lastIndexOf(1) + 1, 0, ["ه", ""]);
+    window.heard = said.flat().join("");
+    eqraa.show(await eqraa.check());
+  }, change);
+  await page.evaluate(d => { window.suras = d; }, JSON.parse(app("ayat.json")));
+  const red = () => page.$$eval("#text .wrong", x => x.length);
+  await recite("");
+  assert.equal(await red(), 0);
+  assert.equal(await page.textContent("#result"), "لم ألحظ خطأ.");
+  for (const [change, says] of [["vowel", /سمعت كسرة بدل الفتحة على حرف/], ["letter", /سمعت ر بدل ل/], ["extra", /سمعت زيادة: ه/]]) {
+    await recite(change);
+    assert.equal(await red(), 1, change);
+    await page.click("#text .wrong");
+    assert.match(await page.textContent("#why"), says);
+    if (change === "vowel" && process.argv[2]) await page.screenshot({ path: process.argv[2], fullPage: true });
+  }
+  await page.focus("#text .wrong");
+  await page.keyboard.press("Enter");
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "too wide");
+  await page.click("#next");
+  assert.ok(await page.isHidden("#why"));
+  await browser.close();
+  console.log(process.exitCode ? "failed" : "ok");
+})().catch(e => { console.error(e); process.exit(1); });
