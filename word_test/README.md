@@ -88,3 +88,32 @@ that isn't simulated.
 
 On a perfect transcript of our 68 ayat, with five random places in each: no mark after any repeat (1,020 of 1,020) or on
 an unchanged ayah (68 of 68), no mark after 324 of 340 late starts, and 325 of 340 forgotten words caught.
+
+## Similar words: `similar.py`
+
+No training. The transcript is compared with the ayah, and with the words of the Quran:
+
+```
+the ayah has:   ي ع م ل
+transcript:     ي ف ع ل   -> another word of the Quran, so the whole word is marked
+```
+
+Today a similar word gets a mark only on the letters that differ. If the reciter's word only **adds** one or two letters, as in
+عليهم for عليه, nothing is marked. **The rule, written before any real transcript was scored with it:**
+
+1. The word rule of `follow.py` comes first and is unchanged.
+2. For every other word, take what was heard in its place: from its first to its last consonant, and also with the one or two extra
+   consonants before or after it.
+3. If that isn't a correct sound of the expected word, has 3 consonants or more, and is the sound of any word in the Quran, the whole
+   word is marked. Otherwise the letters are marked as before.
+4. Tajweed is never judged: a word's correct sounds include stopping or going on, tanween or noon said plainly, and noon before ب
+   as meem.
+5. An extra sound that is correct for the word or its neighbour is ignored. One extra sound marks one word, not two.
+6. A word that was also said correctly in a repeat gets no new mark.
+
+`forms.json` holds the consonants of every word in the Quran, from quran-transcript (`--build`). A swap with a word that isn't in the
+Quran still gets letter marks only, and words that differ only in vowels are the vowel rule's job.
+
+The similar words in the test are simulated: the audio is real, and the checker expects another word. What was really said is then
+always a word of the Quran, which flatters the rule a little. The rules of `follow.py` stay as they are for the 16 new clips, and
+both versions are scored on them.
