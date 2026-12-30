@@ -10,3 +10,6 @@ as in Al-Qiyamah 75:22 and 75:23. The model can lean on the word less there. It 
 - `python daad_zaa/check_ayat.py recordings/quranmb` also lists any that share a passage with QuranMB.
 - Someone qualified listens to every clip and writes the letter that was said. The ayah alone is not a label.
 - The model is judged on recitation only. A voice is for training or for testing, never both.
+
+`dal_ta` is one more set of 8, for د and ت. Both models often write ت for a correct د: Muaalem FastConformer in 101 of 474 on
+QuranMB, Muaalem v3.2 in 108 of 474. The set is rich in both letters, above all in د with sukun.

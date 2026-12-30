@@ -33,16 +33,16 @@ def in_quranmb(home, ayat):
 
 def main(home=None):
     plan = json.loads((Path(__file__).parent / "ayat.json").read_text(encoding="utf-8"))
-    keys = [tuple(k) for s in plan["sets"].values() for k in s]
+    keys = [tuple(k) for s in [*plan["sets"].values(), plan["dal_ta"]] for k in s]
     ayat = {k: Aya(*k).get().uthmani for k in keys}
     test = {(i["sura"], i["aya"]) for f in (build.FAST / "ayat.json",) for i in build.read(f)}
     test |= {(i["sura"], i["aya"]) for i in build.read(build.SWAP / "phrases.json")["ayat"]} | TAKEN
     same_text = {Aya(*k).get().uthmani for k in test}
     volunteers = {(i["sura"], i["aya"]) for i in build.read(build.FAST / "volunteer_ayat.json")["ayat"]}
-    assert len(ayat) == len(keys) == 32, "an ayah is there twice"
+    assert len(ayat) == len(keys) == 40, "an ayah is there twice"
     assert not set(ayat) & (test | SAJDA | SPECIAL | build.SAAD_OR_SEEN | volunteers), "an ayah we must not use"
     assert not same_text & set(ayat.values()), "the same words as a test ayah"
-    assert all(set("ضظ") & set(t) for t in ayat.values()), "an ayah without either letter"
+    assert all(set("ضظ") & set(t) for k, t in ayat.items() if list(k) not in plan["dal_ta"]), "an ayah without either letter"
     assert all({tuple(a), tuple(b)} <= set(ayat) for a, b in plan["pairs"])
     for n, s in plan["sets"].items():
         text = "".join(ayat[tuple(k)] for k in s)
