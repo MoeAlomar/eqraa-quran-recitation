@@ -131,8 +131,14 @@ def fill(template, **page):
     return template.read_text(encoding="utf-8").replace("/*RECORDER*/", recorder).replace("/*PAGE*/{}", data)
 
 
+def font(name):
+    """The font goes inside the page, so it needs no network and every computer draws every mark of the text."""
+    return "data:font/woff2;base64," + base64.b64encode((FAST / "fonts" / f"{name}.woff2").read_bytes()).decode()
+
+
 def write_page(folder, name="record.html", **page):
-    (folder / name).write_text(fill(SWAP / "template.html", **page), encoding="utf-8")
+    html = fill(SWAP / "template.html", **page).replace("/*FONT quran*/", font("quran"))
+    (folder / name).write_text(html, encoding="utf-8")
     print(f"{folder.name}/{name}: {len(page['clips'])} clips to record")
 
 
@@ -141,12 +147,11 @@ def write_volunteer_page(items):
     plan = read(FAST / "volunteer_ayat.json")
     html = fill(FAST / "volunteers.html", text=read(FAST / "volunteer_text.json"), sets=plan["sets"],
                 shared=plan["shared"], test_sets=plan["test_sets"], ayat={i["id"]: i["text"] for i in items})
-    # The fonts go inside the page, so it asks the network for nothing and every phone shows the same letters.
-    for font in sorted((FAST / "fonts").glob("*.woff2")):
-        name = f"/*FONT {font.stem}*/"
+    for file in sorted((FAST / "fonts").glob("*.woff2")):
+        name = f"/*FONT {file.stem}*/"
         if name not in html:
-            raise ValueError(f"{font.name} is not used")
-        html = html.replace(name, "data:font/woff2;base64," + base64.b64encode(font.read_bytes()).decode())
+            raise ValueError(f"{file.name} is not used")
+        html = html.replace(name, font(file.stem))
     (FAST / "record_others.html").write_text(html, encoding="utf-8")
     print(f"volunteers: {len(items)} ayat in {len(plan['sets'])} sets")
 

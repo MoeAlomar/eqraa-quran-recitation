@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Recitation test recorder</title>
 <style>
+  @font-face { font-family:Quran; src:url("/*FONT quran*/"); }
   :root { color-scheme: light dark; --bg:#f6f7f5; --fg:#1d2421; --dim:#5b6660; --line:#ccd3ce; --go:#0b6b50; --rec:#b3261e; }
   @media (prefers-color-scheme: dark) { :root { --bg:#151a18; --fg:#e8ece9; --dim:#a0aca5; --line:#3a4540; --go:#5cc7a3; --rec:#ff8a80; } }
   body { margin:0; background:var(--bg); color:var(--fg); font:17px/1.5 system-ui, sans-serif; }
   main { max-width:40rem; margin:0 auto; padding:1.5rem 1rem; }
   .dim { color:var(--dim); font-size:.95rem; }
-  #text { font:2.4rem/2 "Amiri Quran","Traditional Arabic","Noto Naskh Arabic",serif; text-align:center; margin:1rem 0; }
+  #text { font:2.4rem/2 Quran,serif; text-align:center; margin:1rem 0; }
   #text .t { color:var(--go); }
   #how { font-size:1.2rem; min-height:3.6rem; }
   .row { display:flex; flex-wrap:wrap; gap:.6rem; margin:1rem 0; }
