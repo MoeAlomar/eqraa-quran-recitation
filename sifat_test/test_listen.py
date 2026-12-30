@@ -101,6 +101,32 @@ class Listen(unittest.TestCase):
         self.assertIn(f"{n} phrases", text.getvalue())
         self.assertIn(f"wrong: {n}; istitala is right in 0 of them", text.getvalue())
 
+    def test_heavy(self):
+        """A model that listens notices every flipped ر. One that repeats the rule notices none."""
+        from build import MOSHAF
+        from quran_transcript import Aya, quran_phonetizer
+        weights = {"[PAD]": 0, "[مفخم]": 1, "[مرقق]": 2, "[أدنى المفخم]": 3}
+        plan = json.loads((Path(listen.__file__).parent / "heavy.json").read_text(encoding="utf-8"))
+        for listens, noticed in ((True, 10), (False, 0)):
+            with tempfile.TemporaryDirectory() as d:
+                (Path(d) / "levels.json").write_text(json.dumps({**LEVELS, "tafkheem_or_taqeeq": weights}), encoding="utf-8")
+                for p in plan:
+                    out = quran_phonetizer(Aya(p["sura"], p["aya"]).get().uthmani, MOSHAF, remove_spaces=True)
+                    for kind in ("right", "flipped"):
+                        ids = [weights[listen.WEIGHT[s.tafkheem_or_taqeeq]] for s in out.sifat]
+                        [i] = [i for i, s in enumerate(out.sifat) if s.phonemes[0] == "ر"]
+                        self.assertEqual(ids[i], 1 if p["right"] == "heavy" else 2)
+                        if listens and kind == "flipped":
+                            ids[i] = 3 - ids[i]
+                        np.savez(Path(d) / f"{p['id']}_{kind}.npz", tafkheem_or_taqeeq=scores(ids, 4),
+                                 phonemes=scores([LEVELS["phonemes"]["ر"]], len(SYMBOLS)))
+                text = io.StringIO()
+                with contextlib.redirect_stdout(text):
+                    listen.heavy(d)
+            self.assertIn(f"flipped ر noticed: {noticed} of 10", text.getvalue())
+            self.assertIn("right ر objected to: 0 of 10", text.getvalue())
+            self.assertIn("letter output wrote ر: right 10, flipped 10, of 10", text.getvalue())
+
     def test_report(self):
         text = io.StringIO()
         rows = [("ر", "ر", "ر", {"tikraar": 1.0, "istitala": -1}), ("ر", "l", "ر", {"tikraar": 2.0, "istitala": -1}),

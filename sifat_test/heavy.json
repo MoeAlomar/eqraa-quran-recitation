@@ -1,0 +1,12 @@
+[
+ {"id": "h01", "sura": 88, "aya": 9, "right": "heavy"},
+ {"id": "h02", "sura": 79, "aya": 22, "right": "heavy"},
+ {"id": "h03", "sura": 94, "aya": 7, "right": "heavy"},
+ {"id": "h04", "sura": 88, "aya": 18, "right": "heavy"},
+ {"id": "h05", "sura": 84, "aya": 3, "right": "heavy"},
+ {"id": "h06", "sura": 101, "aya": 2, "right": "light"},
+ {"id": "h07", "sura": 88, "aya": 12, "right": "light"},
+ {"id": "h08", "sura": 84, "aya": 18, "right": "light"},
+ {"id": "h09", "sura": 78, "aya": 15, "right": "light"},
+ {"id": "h10", "sura": 79, "aya": 17, "right": "light"}
+]

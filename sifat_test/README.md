@@ -11,6 +11,7 @@ python sifat_test/run_heads.py recordings/fast scores_sifat/fast      # needs th
 python sifat_test/listen.py mine scores_sifat/fast scores_sifat/swap
 python sifat_test/listen.py quranmb recordings/quranmb scores_sifat/quranmb
 python sifat_test/listen.py pairs scores_sifat/swap
+python sifat_test/listen.py heavy scores_sifat/heavy
 ```
 
 ## How it is scored, written before any score was seen
@@ -33,6 +34,22 @@ phrase was recorded with ض and with ظ:
 - Where the letter output is wrong, is istitala right? If so, istitala can help. If both are wrong together, the model
   doesn't hear the difference anywhere, and it needs recordings of both letters.
 - The clips are one voice, and no teacher has checked that ض and ظ were said as planned. We report counts.
+
+## Heavy and light ر, written before anything was recorded
+
+The word check can't notice a ر that is heavy where it should be light, because both are written ر. Muaalem v3.2 has a trained
+output for heavy and light. Muaalem FastConformer, the model in the app, has it untrained. Before training it we ask whether
+v3.2 listens, or works out the answer from the neighbouring sounds.
+
+`heavy.json` has 10 ayat with exactly one ر, 5 heavy and 5 light by the rules of quran-transcript, and none where the ر is
+at the stop. `record.html` (built by `python swap_test/build.py`) asks for each ayah twice: the ر said right, then the
+other way on purpose. The ayah on the page is never changed.
+
+- For each clip, two readings are compared: this ر heavy, or light. The other letters keep their own answer. No tuning.
+- **It listens** if it notices at least 8 of the 10 flipped ر and objects to at most 1 of the 10 right ones. Then teaching
+  this output to FastConformer is worth trying.
+- **It guesses** if it notices 3 or fewer. Then v3.2 can't be the teacher. In between, we need more recordings.
+- One voice, 20 clips. Someone who knows tajweed must confirm what was said. We report counts.
 
 ## What this can't show
 

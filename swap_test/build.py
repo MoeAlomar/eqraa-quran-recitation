@@ -1,7 +1,7 @@
 """Build the recording pages and the answer keys for the tests.
 
-You only need this after editing phrases.json, ayat.json, slips.json, slips_2.json, volunteer_ayat.json,
-volunteer_text.json, recorder.js or one of the two templates:
+You only need this after editing phrases.json, ayat.json, slips.json, slips_2.json, sifat_test/heavy.json,
+volunteer_ayat.json, volunteer_text.json, recorder.js or one of the two templates:
     pip install quran-transcript==0.13.0
     python swap_test/build.py
 
@@ -19,6 +19,7 @@ from quran_transcript import Aya, MoshafAttributes, quran_phonetizer
 SWAP = Path(__file__).parent
 FAST = SWAP.parent / "fast_test"
 SLIP = SWAP.parent / "slip_test"
+SIFAT = SWAP.parent / "sifat_test"
 CARRIER = ("أَقُولُ", "الآن")  # same frame for every word; has none of ض ظ ص س
 CARRIER_SOUNDS = ("ءَقُۥۥلُ", "لءَاان")
 NAMES = {"ض": "ض (daad)", "ظ": "ظ (zaa)", "ص": "ص (saad)", "س": "س (seen)"}
@@ -100,6 +101,29 @@ def slip_clips(items, file):
                "text": text, "green": s["word"]}
 
 
+HEAVY = {"heavy": "heavy (مفخّمة)", "light": "light (مرقّقة)"}
+
+
+def ra(text):
+    """The one ر of an ayah: the number of its word, and whether the package makes it heavy or light."""
+    if text.count("ر") != 1:
+        raise ValueError(f"The ayah needs exactly one ر: {text}")
+    [sifa] = [s for s in quran_phonetizer(text, MOSHAF, remove_spaces=True).sifat if s.phonemes[0] == "ر"]
+    return target_word(text, "ر"), {"mofakham": "heavy", "moraqaq": "light"}[sifa.tafkheem_or_taqeeq]
+
+
+def heavy_clips(items):
+    """The ر as it should be, then the other way. The ayah is shown unchanged, and the change is only described."""
+    for i in items:
+        word, right = ra(i["text"])
+        if right != i["right"]:
+            raise ValueError(f"{i['id']}: the package says {right}")
+        for name, way in (("right", right), ("flipped", "light" if right == "heavy" else "heavy")):
+            how = "Recite this correctly. The ر in the green word is" if name == "right" else (
+                "Same ayah, but on purpose make the ر in the green word")
+            yield {"name": f"{i['id']}_{name}", "how": f"{how} {HEAVY[way]}:", "text": i["text"], "green": word}
+
+
 def fill(template, **page):
     """Put the shared recorder and the page's data into a template. None of it may close the script early."""
     data = json.dumps(page, ensure_ascii=False, indent=1).replace("</", "<\\/")
@@ -136,6 +160,8 @@ if __name__ == "__main__":
     write_page(FAST, zip="fast_test_recordings.zip", clips=list(fast_clips(fast)))
     write_page(SLIP, zip="slip_test_recordings.zip", clips=list(slip_clips(fast, "slips.json")))
     write_page(SLIP, "record_2.html", zip="slip_test_2_recordings.zip", clips=list(slip_clips(fast, "slips_2.json")))
+    heavy = [ayah(p) for p in read(SIFAT / "heavy.json")]
+    write_page(SIFAT, zip="heavy_light_recordings.zip", clips=list(heavy_clips(heavy)))
     new = [ayah(p) for p in read(FAST / "volunteer_ayat.json")["ayat"]]
     write(FAST / "volunteer_items.json", new)
     write_volunteer_page(fast + new)
