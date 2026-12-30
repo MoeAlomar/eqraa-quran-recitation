@@ -130,3 +130,20 @@ both versions are scored on them.
 So most similar words already had a marked letter. The rule turns it into a marked word, and it does the same to some letters that the
 model misheard in correct words. On the 4 real similar slips, whole words went from 0 to 3, and any mark from 3 to 4. In one of
 them the next word is marked too. The 5 clips without a mistake got the same marks as before.
+
+## One rule for every mistake: `verse.py`
+
+Moe's decision (2026-12-30): what was heard is compared with **the ayah being recited and nothing else**, and any mistake makes the
+whole word wrong. `verse.py` replaces the idea of `similar.py`, which used the words of the whole Quran. **Written before any score:**
+
+1. Lining up, repeats, late starts, forgotten and added words are those of `follow.py`.
+2. A word is wrong if a consonant differs or is missing, if one or two consonants were added to it, or if another vowel was heard on
+   one of its consonants. A vowel that the model didn't write is not a mistake.
+3. Extra consonants between two words belong to the word before, but و ف ب ل س belong to the word after, because those letters are
+   joined to the front of words.
+4. Tajweed is never judged: every correct way of saying the word or its neighbour is accepted, as in `similar.py`.
+5. A word said more than once is right if one of its readings is.
+6. Every mark keeps its reason (what was expected and what was heard), so the app can explain it.
+
+In QuranMB a word counts as said wrong if the experts marked another consonant or vowel, a missing one, or an added one in it. Words
+where only the length or the doubling differs are left out, because the rule doesn't judge them.
