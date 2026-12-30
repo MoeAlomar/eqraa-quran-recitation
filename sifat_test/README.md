@@ -10,6 +10,7 @@ takrar and a ض without istitala, because it learned from correct recitation onl
 python sifat_test/run_heads.py recordings/fast scores_sifat/fast      # needs the model and a GPU
 python sifat_test/listen.py mine scores_sifat/fast scores_sifat/swap
 python sifat_test/listen.py quranmb recordings/quranmb scores_sifat/quranmb
+python sifat_test/listen.py pairs scores_sifat/swap
 ```
 
 ## How it is scored, written before any score was seen
@@ -21,6 +22,17 @@ python sifat_test/listen.py quranmb recordings/quranmb scores_sifat/quranmb
 4. Each result is split by what the letter output wrote. Only an objection where the letter output wrote the expected
    letter adds something new. If that almost never happens on real mistakes, the output only repeats the letter.
 5. We report counts. Small groups prove little.
+
+## ض and ظ, also written before any score was seen
+
+Istitala is a quality of ض, not a mistake. It is the only one of the ten sifat that tells ض from ظ. Moe's idea is that
+the model confuses the two letters because it hears istitala badly. `pairs` tests this on the swap test, where the same
+phrase was recorded with ض and with ظ:
+
+- For each clip, does the letter output lean to ض or to ظ? Does the istitala output?
+- Where the letter output is wrong, is istitala right? If so, istitala can help. If both are wrong together, the model
+  doesn't hear the difference anywhere, and it needs recordings of both letters.
+- The clips are one voice, and no teacher has checked that ض and ظ were said as planned. We report counts.
 
 ## What this can't show
 

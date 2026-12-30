@@ -2,6 +2,7 @@
 
     python sifat_test/listen.py mine scores_sifat/fast scores_sifat/swap
     python sifat_test/listen.py quranmb recordings/quranmb scores_sifat/quranmb
+    python sifat_test/listen.py pairs scores_sifat/swap
 
 The rules are in README.md and were fixed before any score was seen. Needs numpy.
 """
@@ -91,6 +92,46 @@ def quranmb(home, folder):
         yield rows
 
 
+def lean(scores, sounds, levels, target):
+    """How strongly the first `target` in the text sounds like ض rather than ظ: (letter output, istitala output).
+
+    Above 0 means ض. Both readings of the clip are tried, so it doesn't matter which one the text has.
+    """
+    symbols = [s if i else "" for s, i in sorted(levels["phonemes"].items(), key=lambda x: x[1])]
+    vocab = Vocab(symbols, 0)
+    exp = expected_sounds(sounds, vocab)
+    _, fit, _ = likelihoods(scores["phonemes"], exp.ids, exp.long, [vocab.id["ض"], vocab.id["ظ"]], 0)
+    at = exp.names.index(target)
+    letters = groups(sounds)
+    _, yes, no = SIFAT["istitala"]
+    ids = [levels["istitala"][yes if g == "ض" else no] for g in letters]
+    _, sifa, _ = likelihoods(scores["istitala"], ids, [False] * len(ids), [levels["istitala"][yes], levels["istitala"][no]], 0)
+    i = letters.index(target)
+    return float(fit[at, 0] - fit[at, 1]), float(sifa[i, 0] - sifa[i, 1])
+
+
+def pairs(folder):
+    """The same phrase said with ض and with ظ. Does each output tell the two recordings apart?"""
+    folder, clips, rows = Path(folder), load_clips(), {}
+    levels = json.loads((folder / "levels.json").read_text(encoding="utf-8"))
+    for path in sorted(folder.glob("*.npz")):
+        c = clips.get(path.stem)
+        if c and c["kind"] in ("ok", "swap") and c["from"] in "ضظ":
+            said = c["from"] if c["kind"] == "ok" else c["to"]
+            rows.setdefault(path.stem.rsplit("_", 1)[0], {})[said] = lean(np.load(path), c["sounds"], levels, c["from"])
+    rows = {k: v for k, v in rows.items() if len(v) == 2}
+    print(f"{len(rows)} phrases, each said with ض and with ظ. Above 0 leans to ض.")
+    for k, v in rows.items():
+        print(f"  {k}: letters {v['ض'][0]:+.1f} / {v['ظ'][0]:+.1f}, istitala {v['ض'][1]:+.1f} / {v['ظ'][1]:+.1f}   (said ض / said ظ)")
+    for n, name in enumerate(("letter output", "istitala output")):
+        print(f"  {name}: ض heard as ض {sum(v['ض'][n] > 0 for v in rows.values())}, ظ heard as ظ {sum(v['ظ'][n] < 0 for v in rows.values())}, "
+              f"both right {sum(v['ض'][n] > 0 > v['ظ'][n] for v in rows.values())}, "
+              f"ض clip leans more to ض than its ظ clip {sum(v['ض'][n] > v['ظ'][n] for v in rows.values())}, of {len(rows)}")
+    both = [(c, said) for v in rows.values() for said, c in v.items()]
+    bad = [(c, said) for c, said in both if (c[0] > 0) != (said == "ض")]
+    print(f"  clips where the letter output is wrong: {len(bad)}; istitala is right in {sum((c[1] > 0) == (said == 'ض') for c, said in bad)} of them")
+
+
 def report(clips):
     clips = list(clips)
     rows = [r for c in clips if c for r in c]
@@ -108,4 +149,7 @@ def report(clips):
 
 
 if __name__ == "__main__":
-    report({"mine": lambda *f: mine(f), "quranmb": quranmb}[sys.argv[1]](*sys.argv[2:]))
+    if sys.argv[1] == "pairs":
+        pairs(sys.argv[2])
+    else:
+        report({"mine": lambda *f: mine(f), "quranmb": quranmb}[sys.argv[1]](*sys.argv[2:]))

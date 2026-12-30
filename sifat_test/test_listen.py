@@ -1,7 +1,9 @@
 """python -m unittest discover sifat_test   (made-up scores, no model). Needs numpy and quran-transcript."""
 import contextlib
 import io
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -73,6 +75,31 @@ class Listen(unittest.TestCase):
                 self.assertEqual([s.phonemes[0] for s in out.sifat], listen.groups(out.phonemes))
                 for s in out.sifat:
                     self.assertEqual((s.tikraar == "mokarar", s.istitala == "mostateel"), (s.phonemes[0] == "ر", s.phonemes[0] == "ض"))
+
+    def test_pairs(self):
+        """The two outputs are read separately, and the text's own letter doesn't decide the answer."""
+        for text in ("بَضَر", "بَظَر"):
+            target = text[2]
+            for heard in "ضظ":
+                for sifa in (True, False):
+                    lp = clip(text)
+                    lp["phonemes"] = scores([LEVELS["phonemes"][heard if c == target else c] for c in text], len(SYMBOLS))
+                    lp["istitala"] = scores([1 if g == target and sifa else 2 for g in listen.groups(text)], 3)
+                    letter, istitala = listen.lean(lp, text, LEVELS, target)
+                    self.assertEqual((letter > 0, istitala > 0), (heard == "ض", sifa))
+
+    def test_pairs_report(self):
+        items = {c: v for c, v in load_clips().items() if v["kind"] in ("ok", "swap") and v["from"] in "ضظ"}
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "levels.json").write_text(json.dumps(LEVELS, ensure_ascii=False), encoding="utf-8")
+            for name, c in items.items():      # a model that always hears the text: right for ok, wrong for swap
+                np.savez(Path(d) / f"{name}.npz", **clip(c["sounds"]))
+            text = io.StringIO()
+            with contextlib.redirect_stdout(text):
+                listen.pairs(d)
+        n = len(items) // 2
+        self.assertIn(f"{n} phrases", text.getvalue())
+        self.assertIn(f"wrong: {n}; istitala is right in 0 of them", text.getvalue())
 
     def test_report(self):
         text = io.StringIO()
