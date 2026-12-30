@@ -52,3 +52,7 @@ mistakes in QuranMB, 183 of 276 (66%) were heard as another vowel. We accept the
 
 Our text writes a sequential tanween as a tanween and a small meem, which only one font draws correctly. Ours had drawn a real meem,
 the sign for iqlab. `fast_test/fonts/fix_tanween.py` adds the rule to our font. The text is unchanged.
+
+While someone recites, `liveColours` in `index.html` gives the model 0.52 s of sound at a time and `live` in `follow.js` colours
+the finished words. Green comes as soon as the whole word was heard. Red waits until the next words show where the reciter is.
+The whole recording is still checked again at the end, and those marks are the ones that count.

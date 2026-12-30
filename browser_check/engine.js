@@ -64,20 +64,17 @@ async function run(net, inputs) {
   finally { inputs.forEach(t => t.delete()); }
 }
 
-// 80 bands, one column every 10 ms. Returned column by column.
-async function spectrogram(audio) {
-  const n = Math.max(1, Math.floor((audio.length - PIECE) / STEP) + 2), columns = [];
-  for (let i = 0; i < n; i++) {
-    const x = new Float32Array(FRONT + PIECE);
-    x.set(audio.subarray(i * STEP, i * STEP + PIECE), FRONT);
-    const out = await run(processor, [new Tensor(x, [1, x.length]), new Tensor(Int32Array.of(x.length), [1])]);
-    const mel = await out[0].data();
-    // Columns at the edges of a piece are incomplete. The next piece has them whole.
-    for (let t = i ? 2 : 0; t < COLUMNS - (i === 0 || i < n - 1 ? 1 : 0); t++)
-      columns.push(Float32Array.from({ length: BANDS }, (_, b) => mel[b * COLUMNS + t]));
-    out.forEach(t => t.delete());
-  }
-  return columns.slice(0, Math.floor((audio.length + FRONT) / HOP) + 1);
+// 80 bands, one column every 10 ms. `i`: which piece it is. Columns at the edges of a piece are incomplete, and the next
+// piece has them whole.
+async function spectrogram(piece, i, last) {
+  const x = new Float32Array(FRONT + PIECE), columns = [];
+  x.set(piece, FRONT);
+  const out = await run(processor, [new Tensor(x, [1, x.length]), new Tensor(Int32Array.of(x.length), [1])]);
+  const mel = await out[0].data();
+  for (let t = i ? 2 : 0; t < COLUMNS - (i && last ? 0 : 1); t++)
+    columns.push(Float32Array.from({ length: BANDS }, (_, b) => mel[b * COLUMNS + t]));
+  out.forEach(t => t.delete());
+  return columns;
 }
 
 // Natural-log probabilities, with the extra [EOS] symbol counted as blank.
@@ -87,14 +84,16 @@ export function dropEos(row) {
   return [lp[0] + Math.log1p(Math.exp(lp[1] - lp[0])), ...lp.slice(2)];
 }
 
-// audio -> {scores, frames, text}. One row of scores per 40 ms.
-export async function listen(audio) {
-  const mel = await spectrogram(audio), rows = [];
+// Listen while someone is still speaking. push(samples) and end() must be awaited one at a time. Both return
+// {scores, frames, text}, with one row of scores per 40 ms, for everything that could be heard so far.
+export function listener() {
   const zeros = d => new Tensor(d.dtype === "int32" ? new Int32Array(d.shape.reduce((a, b) => a * b))
     : new Float32Array(d.shape.reduce((a, b) => a * b)), Array.from(d.shape));
   let caches = model.getInputDetails().slice(1).map(zeros);   // the model's memory, empty at first
-  for (let s = 0; s < mel.length; s = s ? s + NEW : FIRST - OVERLAP) {
-    const x = new Float32Array(BANDS * WIDTH), before = s ? 0 : WIDTH - FIRST;
+  let waiting = new Float32Array(0), total = 0, pieces = 0, next = 0;   // next: the first column of the next model step
+  const mel = [], rows = [];
+  async function step() {
+    const s = next, x = new Float32Array(BANDS * WIDTH), before = s ? 0 : WIDTH - FIRST;
     for (let t = before; t < WIDTH && s + t - before < mel.length; t++)
       for (let b = 0; b < BANDS; b++) x[b * WIDTH + t] = mel[s + t - before][b];
     const out = await run(model, [new Tensor(x, [1, BANDS, WIDTH]), ...caches]);
@@ -102,14 +101,79 @@ export async function listen(audio) {
     for (let t = 0; t < scores.length; t += size) rows.push(dropEos(scores.slice(t, t + size)));
     caches = out.slice(CACHES);
     out.slice(0, CACHES).forEach(t => t.delete());
+    next = s ? s + NEW : FIRST - OVERLAP;
   }
-  caches.forEach(t => t.delete());
-  // The last step is padded. Keep only the rows that cover real sound.
-  rows.length = Math.floor((Math.floor(mel.length / 2) + 1) / 2) + 1;
-  return { scores: Float32Array.from(rows.flat()), frames: rows.length, text: transcript(rows) };
+  const result = () => ({ scores: Float32Array.from(rows.flat()), frames: rows.length, text: transcript(rows), still: still(rows) });
+  return {
+    async push(audio) {
+      const all = new Float32Array(waiting.length + audio.length);
+      all.set(waiting); all.set(audio, waiting.length);
+      waiting = all; total += audio.length;
+      while (waiting.length >= PIECE) {
+        mel.push(...await spectrogram(waiting.subarray(0, PIECE), pieces++, false));
+        waiting = waiting.slice(STEP);
+        while (next + (next ? WIDTH : FIRST) <= mel.length) await step();
+      }
+      return result();
+    },
+    async end() {
+      mel.push(...await spectrogram(waiting, pieces, true));
+      mel.length = Math.min(mel.length, Math.floor((total + FRONT) / HOP) + 1);
+      while (next < mel.length) await step();
+      caches.forEach(t => t.delete());
+      // The last step is padded. Keep only the rows that cover real sound.
+      rows.length = Math.floor((Math.floor(mel.length / 2) + 1) / 2) + 1;
+      return result();
+    },
+    close() { caches.forEach(t => t.delete()); },     // instead of end(), when the rest isn't needed
+  };
+}
+
+// audio -> {scores, frames, text}, for a whole recording.
+export async function listen(audio) {
+  const l = listener();
+  await l.push(audio);
+  return l.end();
+}
+
+const top = r => r.indexOf(Math.max(...r));
+// How many rows at the end brought no new sound (40 ms each).
+export function still(rows) {
+  let k = rows.length;
+  while (k && (!top(rows[k - 1]) || (k > 1 && top(rows[k - 1]) === top(rows[k - 2])))) k--;
+  return rows.length - k;
+}
+
+// The microphone's speed -> 16,000 samples per second, piece by piece. Returns a function: samples -> samples.
+// Every new sample is a weighted average of its neighbours, so sounds too high for the new speed don't fold back as noise.
+export function resampler(rate, to = 16000) {
+  if (rate === to) return x => x;
+  const ratio = rate / to, half = Math.ceil(24 * Math.max(1, ratio)), cut = 0.95 * Math.min(1, 1 / ratio), weights = new Map();
+  const weightsAt = f => {
+    const w = Float32Array.from({ length: 2 * half }, (_, j) => {
+      const x = j - half + 1 - f, a = Math.PI * cut * x;
+      return Math.abs(x) >= half ? 0 : cut * (a ? Math.sin(a) / a : 1) * (0.5 + 0.5 * Math.cos(Math.PI * x / half));
+    });
+    const sum = w.reduce((a, b) => a + b);
+    return w.map(x => x / sum);
+  };
+  let old = new Float32Array(half - 1), first = 1 - half, n = 0;     // first: the place of old[0] in the whole recording
+  return audio => {
+    const x = new Float32Array(old.length + audio.length), out = [];
+    x.set(old); x.set(audio, old.length);
+    for (; ; n++) {
+      const i = Math.floor(n * rate / to), key = n * rate % to, p = i - half + 1 - first;
+      if (p + 2 * half > x.length) { old = x.slice(p); first += p; return Float32Array.from(out); }
+      if (!weights.has(key)) weights.set(key, weightsAt(key / to));
+      const w = weights.get(key);
+      let s = 0;
+      for (let j = 0; j < w.length; j++) s += w[j] * x[p + j];
+      out.push(s);
+    }
+  };
 }
 
 export function transcript(rows, names = symbols) {
-  const best = rows.map(r => r.indexOf(Math.max(...r)));
+  const best = rows.map(top);
   return best.map((k, t) => k && k !== best[t - 1] ? names[k] : "").join("");
 }

@@ -4,7 +4,8 @@ const assert = require("node:assert/strict"), fs = require("node:fs"), path = re
 const ROOT = path.join(__dirname, ".."), app = f => fs.readFileSync(path.join(__dirname, f));
 const files = { "/": app("index.html"), "/follow.js": app("follow.js"), "/ayat.json": app("ayat.json"),
   "/recorder.js": fs.readFileSync(path.join(ROOT, "swap_test/recorder.js")),
-  "/engine.js": "export async function load() {} export async function listen() { return { text: window.heard ?? '', frames: 1 }; } export const readWav = x => x;" };
+  "/engine.js": "export async function load() {} export async function listen() { return { text: window.heard ?? '', frames: 1 }; } export const readWav = x => x;" +
+    "export const resampler = () => x => x; export const listener = () => ({ async push() { return { text: window.heard ?? '', still: window.still ?? 0 }; }, close() { window.earClosed = true; } });" };
 const type = p => p.endsWith(".js") ? "text/javascript" : p.endsWith(".json") ? "application/json" : "text/html";
 
 (async () => {
@@ -42,6 +43,28 @@ const type = p => p.endsWith(".js") ? "text/javascript" : p.endsWith(".json") ? 
     assert.match(await page.textContent("#why"), says);
     if (change === "vowel" && process.argv[2]) await page.screenshot({ path: process.argv[2], fullPage: true });
   }
+  // While reciting: a finished word gets its colour, and the final marks come at the end.
+  const during = (count, change, still = 0) => page.evaluate(async ([count, change, still]) => {
+    const ayah = window.suras.find(x => x.number === 105).ayat[0];
+    if (!window.ear) { eqraa.pick(105, 1); window.ear = eqraa.liveColours(16000); }
+    window.heard = [...ayah.want].slice(0, count).map((c, k) => (k === change ? "ز" : c) + ayah.vowels[k]).join("");
+    window.still = still;
+    window.ear.hear(new Float32Array(8320));
+    await new Promise(r => setTimeout(r, 50));
+    return [...document.querySelectorAll("#text .w")].map(e => e.classList.contains("good") ? "g" : e.classList.contains("wrong") ? "r" : "-").join("");
+  }, [count, change, still]);
+  const ayah = JSON.parse(app("ayat.json")).find(x => x.number === 105).ayat[0], ends = w => ayah.word.lastIndexOf(w) + 1, all = ayah.want.length;
+  const total = ayah.text.split(" ").length;
+  assert.equal(await during(ends(0) - 1), "-".repeat(total));
+  assert.equal(await during(ends(1)), "gg".padEnd(total, "-"));
+  assert.match(await during(ends(2), ends(2) - 1), /^gg-+$/);                     // wrong, but not sure yet
+  assert.match(await during(ends(4), ends(2) - 1), /^ggr/);
+  assert.equal(await during(all, undefined, 20), "g".repeat(total));               // corrected
+  if (process.argv[3]) { await during(ends(4), ends(2) - 1); await page.screenshot({ path: process.argv[3] }); }
+  await page.evaluate(() => ear.stop());
+  assert.ok(await page.evaluate(() => window.earClosed));
+  await recite("letter");
+  assert.equal(await page.$$eval("#text .good", x => x.length), total - 1);
   await page.focus("#text .wrong");
   await page.keyboard.press("Enter");
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "too wide");
