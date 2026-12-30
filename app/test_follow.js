@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { consonants, join, judge, pairVowels } from "./follow.js";
+import { check, consonants, join, judge, pairVowels } from "./follow.js";
 const read = name => JSON.parse(readFileSync(new URL(name, import.meta.url)));
 const word = [0, 0, 0, 1, 1, 1, 1, 2, 2], want = "بتثجحخدرز";      // made-up sounds, not Quran text
 
@@ -51,4 +51,19 @@ test("a wrong vowel is marked, but not a missing one or one that was corrected",
   assert.deepEqual(check("بَتَثِ"), [1]);
   assert.deepEqual(check("بَتثِ"), []);
   assert.deepEqual(check("بَتَثِبَتُثِ"), []);
+});
+test("any mistake marks the word, the same as word_test/verse.py", () => {
+  for (const c of read("verse_cases.json")) {
+    const m = check(c.want, c.word, c.said, { forms: c.forms, vowels: { want: c.vowels, said: c.heard } });
+    const marks = Object.fromEntries([...m.words].map(([w, f]) => [w, f.map(x => [x.kind, x.want, x.heard])]));
+    assert.deepEqual([marks, m.added], [c.marks, c.added], c.said);
+  }
+});
+test("no mark on a perfect recitation of every ayah and whole suras", () => {
+  for (const s of read("ayat.json")) for (const ayat of [...s.ayat.map(a => [a]), s.ayat]) {
+    const a = join(ayat);
+    if (a.want.length > 600) continue;
+    const m = check(a.want, a.word, a.want, { ...a, vowels: { want: a.vowels, said: a.vowels } });
+    assert.deepEqual([[...m.words], m.added, m.start, m.end], [[], [], 0, a.words.length], s.name);
+  }
 });
