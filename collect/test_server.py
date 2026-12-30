@@ -27,7 +27,7 @@ class Receiver(unittest.TestCase):
         import server
         self.s = importlib.reload(server)
         self.web = TestClient(self.s.app)
-        self.consent = {"code": "ABCDEFGH", "person": "PPPPPPPP", "device": "DDDDDDDD", "name": "x", "group": "train", "agreed": True, "riwayah": "hafs", "consent_text_version": self.s.TEXT["version"]}
+        self.consent = {"code": "ABCDEFGH", "device": "DDDDDDDD", "name": "x", "group": "train", "agreed": True, "riwayah": "hafs", "consent_text_version": self.s.TEXT["version"]}
         self.clip = f"{min(self.s.TRAIN)}_normal.wav"
 
     def tearDown(self):
@@ -68,7 +68,7 @@ class Receiver(unittest.TestCase):
             "group is a list": self.zip(group=["train"]), "31 ayat": self.zip({f"{i}_normal.wav": wav(0.4) for i in sorted(self.s.TRAIN)[:31]}), "no group": self.zip(group=None), "an ayah we never ask for": self.zip({"002282_normal.wav": wav()}), "no speed": self.zip({"001002.wav": wav()}), "no code": self.zip(code=None),
             "long microphone name": self.zip(microphone_other="x" * 61),
             "extra field": self.zip(phone="1"), "unknown age": self.zip(age="12"), "age is a list": self.zip(age=["18-39"]), "no name": self.zip(name=" "), "long name": self.zip(name="x" * 41),
-            "bad person": self.zip(person="x"),
+            "bad person": self.zip(device="x"),
             "unknown tajweed answer": self.zip(tajweed="expert"), "Warsh": self.zip(riwayah="warsh"), "no riwayah": self.zip(riwayah=None),
         }
         for why, data in bad.items():
@@ -80,13 +80,13 @@ class Receiver(unittest.TestCase):
         ayah = self.clip[:6]
         self.send(self.zip()); self.send(self.zip())                                       # the same file twice
         self.assertEqual(self.web.get("/counts").json(), {ayah: 1})
-        self.assertEqual(self.send(self.zip({"f01_fast.wav": wav(), self.clip: wav()}, code="BBBBBBBB", person="BBBBBBBB", group="test")), 201)
+        self.assertEqual(self.send(self.zip({"f01_fast.wav": wav(), self.clip: wav()}, code="BBBBBBBB", device="BBBBBBBB", group="test")), 201)
         self.assertEqual(self.web.get("/counts").json(), {ayah: 1})          # only training voices count
 
-    def test_one_person_sends_once(self):
+    def test_one_set_from_each_device(self):
         self.assertEqual([self.send(self.zip()), self.send(self.zip())], [201, 201])       # our answer got lost, so the phone sends it again
         self.assertEqual(self.send(self.zip(code="BBBBBBBB")), 409)
-        self.assertEqual(self.send(self.zip(code="BBBBBBBB", person="QQQQQQQQ")), 201)    # someone else on the same phone
+        self.assertEqual(self.send(self.zip(code="BBBBBBBB", device="QQQQQQQQ")), 201)    # another phone
 
     def test_limits(self):
         self.s.MAX_FILE = 1000
@@ -110,7 +110,7 @@ class Receiver(unittest.TestCase):
             self.assertIn(self.web.get(path).status_code, (404, 405), path)
 
     def test_fetch_copies_and_applies_deletions(self):
-        self.send(self.zip()); self.send(self.zip(code="BBBBBBBB", person="BBBBBBBB"))
+        self.send(self.zip()); self.send(self.zip(code="BBBBBBBB", device="BBBBBBBB"))
         here = Path(self.dir.name) / "here"
 
         def tar():

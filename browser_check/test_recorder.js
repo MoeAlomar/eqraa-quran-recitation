@@ -116,7 +116,7 @@ const plan = JSON.parse(fs.readFileSync(new URL("../fast_test/volunteer_ayat.jso
 const train = new Set(plan.train.map(k => k.map(n => String(n).padStart(3, "0")).join("")));
 assert.equal(new Set(clips.map(c => c.id)).size, 10);     // no ayah twice
 assert.ok(clips.every(c => train.has(c.id)));             // and no test ayah
-assert.deepEqual(Object.keys(all.consent), ["code", "person", "device", "name", "group", "date", "consent_text_version", "language", "agreed", "microphone", "microphone_settings", "sex", "age", "tajweed", "riwayah"]);
+assert.deepEqual(Object.keys(all.consent), ["code", "device", "name", "group", "date", "consent_text_version", "language", "agreed", "microphone", "microphone_settings", "sex", "age", "tajweed", "riwayah"]);
 assert.deepEqual([all.consent.tajweed, all.consent.riwayah], ["a little", "hafs"]);
 assert.deepEqual([all.consent.group, all.consent.agreed, all.consent.sex, all.consent.microphone], ["train", true, "woman", "wired headset"]);
 assert.match(all.consent.date, /^\d{4}-\d\d-\d\d$/);
@@ -126,22 +126,12 @@ const wav = all.files[`${clips[0].name}.wav`];
 assert.equal(wav.readUInt32LE(24), 16000);
 assert.ok(wav.length > 32000);
 
-if (server) {                                             // one person sends once
+if (server) {                                             // one set from each device
   await shot("5b-sent-ar");
   assert.equal(await page.isVisible("#more"), false);
   await page.reload();
   assert.deepEqual([await page.isVisible("#already"), await page.isVisible("#consent")], [true, false]);
   await shot("5c-already-ar");
-  await page.click("#someone");                            // a brother or a mother on the same phone
-  assert.equal(await page.inputValue("#name"), "");
-  await page.fill("#name", "Test brother");
-  await page.check("input[value='wired headset']", { force: true });
-  await page.check("input[value=hafs]", { force: true });
-  await page.check("#agree");
-  await page.click("#go");
-  const next = await page.evaluate(() => consent);
-  assert.notEqual(next.person, all.consent.person);
-  assert.deepEqual([next.device, next.group], [all.consent.device, "train"]);
 }
 
 // How the page draws. 200 people: about 1 in 5 is a test voice, and the ayat with the fewest recordings come first.
@@ -197,7 +187,6 @@ assert.deepEqual([some.consent.microphone, some.consent.microphone_other], ["oth
 await page.setViewportSize({ width: 360, height: 640 });
 const low = [];
 if (server) {
-  await page.click("#another");
   await page.evaluate(() => { consent = { group: "test" }; clips = []; at = 0; addClip(); go("recite"); show(); });
 } else await page.click("#more");
 for (const id of await page.evaluate(() => Object.keys(PAGE.ayat))) {

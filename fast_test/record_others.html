@@ -104,7 +104,6 @@ html[dir=rtl] #code { text-align:end; }
 
   <section id="already" hidden>
     <div><h1 data-t="done_sent"></h1><p data-t="already"></p></div>
-    <button id="someone" class="link" data-t="another"></button>
   </section>
 
   <form id="consent">
@@ -163,7 +162,6 @@ html[dir=rtl] #code { text-align:end; }
     <div><h1 id="thanks" tabindex="-1"></h1><p id="ready"></p></div>
     <div><p data-t="code"></p><p id="code"></p></div>
     <div><button id="share" class="main"></button><p id="saved" role="status"></p></div>
-    <button id="another" class="link" data-t="another" hidden></button>
     <button id="more" class="link" data-t="more"></button>
   </section>
 
@@ -263,8 +261,8 @@ const PAGE = {
    "ar": "ساعدنا بتلاوتك"
   },
   "intro": {
-   "en": "We are building a tool that notices mistakes in Quran recitation. It needs to hear many ordinary voices. You will recite 8 short ayat, 4 at your usual speed and 4 fast. After that, go on if you like, up to 30.",
-   "ar": "نبني أداة تنتبه لأخطاء تلاوة القرآن، وتحتاج أن تسمع أصواتًا كثيرة. ستقرأ 8 آيات قصيرة: 4 بسرعتك المعتادة، ثم 4 بسرعة. وبعدها تابع إن شئت، حتى 30 آية."
+   "en": "We are building a tool that listens to Quran recitation and helps people revise. It needs to hear many ordinary voices. You will recite 8 short ayat, 4 at your usual speed and 4 fast. After that, go on if you like, up to 30.",
+   "ar": "نبني أداة تستمع لتلاوة القرآن وتعين على المراجعة، وتحتاج أن تسمع أصواتًا كثيرة. ستقرأ 8 آيات قصيرة: 4 بسرعتك المعتادة، ثم 4 بسرعة. وبعدها تابع إن شئت، حتى 30 آية."
   },
   "before": {
    "en": "Recording policy",
@@ -428,25 +426,25 @@ const PAGE = {
   },
   "tips": [
    {
-    "en": "Recite each ayah once, without repeating any words. This is not a recitation test. We only need your voice, and repeated words can mislead the tool.",
-    "ar": "اقرأ كل آية مرة واحدة دون تكرار أي كلمة. هذا ليس اختبار تلاوة، نحتاج صوتك فقط، وتكرار الكلمات قد يربك الأداة."
+    "en": "Recite the way you do every day.",
+    "ar": "اقرأ كما تقرأ كل يوم."
    },
    {
-    "en": "If you slip, press “Record again” and recite the ayah from its start.",
-    "ar": "إذا أخطأت، فاضغط «سجّل مرة أخرى» واقرأ الآية من أولها."
+    "en": "Each ayah once, without repeating words. We only need your voice.",
+    "ar": "كل آية مرة واحدة دون تكرار الكلمات، فنحن نحتاج صوتك فقط."
    },
    {
     "en": "Even one ayah helps. You can stop whenever you like.",
     "ar": "حتى آية واحدة تفيدنا، ويمكنك أن تكتفي متى شئت."
    },
    {
-    "en": "You can send only once, so press Send when you have finished everything.",
-    "ar": "الإرسال مرة واحدة فقط، فلا تضغط «إرسال» حتى تنتهي من كل ما تريد تسجيله."
+    "en": "You can send only once, so press Send when you have recorded all you want.",
+    "ar": "الإرسال مرة واحدة فقط، فاضغط «إرسال» بعد أن تسجّل كل ما تريد."
    }
   ],
   "begin": {
-   "en": "I understand, start",
-   "ar": "فهمت، ابدأ"
+   "en": "Start",
+   "ar": "ابدأ"
   },
   "normal": {
    "en": "At your usual speed",
@@ -477,8 +475,8 @@ const PAGE = {
    "ar": "الإرسال مرة واحدة فقط. إذا أردت آيات أخرى فارجع وسجّلها قبل الإرسال."
   },
   "already": {
-   "en": "We already have your recordings from this device. One time from each person is enough. May Allah reward you.",
-   "ar": "وصلتنا تسجيلاتك من هذا الجهاز، وتكفينا مرة واحدة من كل شخص. جزاك الله خيرًا."
+   "en": "We already have your recordings from this device. Once is enough. May Allah reward you.",
+   "ar": "وصلتنا تسجيلاتك من هذا الجهاز، وتكفينا مرة واحدة. جزاك الله خيرًا."
   },
   "send_twice": {
    "en": "We already have recordings from you, so these were not added. Thank you.",
@@ -623,10 +621,6 @@ const PAGE = {
   "more": {
    "en": "Go back and record more",
    "ar": "ارجع وسجّل المزيد"
-  },
-  "another": {
-   "en": "Someone else is using this phone",
-   "ar": "شخص آخر يستخدم هذا الجوال"
   },
   "private": {
    "en": "Nothing is sent until you press Send.",
@@ -3905,21 +3899,15 @@ function mayStart() {              // no recording without the tick
 function remember(change) {
   let me = {};
   try { me = JSON.parse(localStorage.getItem("eqraa")) || {}; } catch {}
-  if (![me.device, me.person].every(c => /^[A-HJ-NP-Z2-9]{8}$/.test(c)) || !["train", "test"].includes(me.group))
-    me = {device: newCode(), person: newCode(), group: newGroup(), sent: false};
+  if (!/^[A-HJ-NP-Z2-9]{8}$/.test(me.device) || !["train", "test"].includes(me.group)) me = {device: newCode(), group: newGroup(), sent: false};
   Object.assign(me, change);
   try { localStorage.setItem("eqraa", JSON.stringify(me)); } catch {}
   return me;
 }
-function once() {                   // one person sends once. Someone else may use the same phone, and gets a code of their own.
+function once() {                   // one set from each device
   const again = ONLINE && remember({}).sent;
   $("already").hidden = !again; $("consent").hidden = again;
 }
-$("someone").onclick = $("another").onclick = () => {
-  remember({person: newCode(), sent: false});     // the device's code and group stay, so one device is never in both groups
-  $("consent").reset(); consent = null; sent = "";
-  go("consent"); once(); mayStart(); $("name").focus();
-};
 const chance = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;       // a whole number from 0 to n - 1
 // One voice is for training or for testing, never both. One device in 5 is for testing, or every link that ends in #test.
 const newGroup = () => ["train", "test"].find(g => location.hash === `#${g}`) || (chance(5) ? "train" : "test");
@@ -3954,7 +3942,7 @@ $("consent").onsubmit = e => {
   const me = remember({name});
   const code = newCode();
   takes.clear(); file = null; sent = ""; at = 0;
-  consent = {code, person: me.person, device: me.device, name, group: me.group, date: new Date().toLocaleDateString("en-CA"), consent_text_version: T.version, language: lang,
+  consent = {code, device: me.device, name, group: me.group, date: new Date().toLocaleDateString("en-CA"), consent_text_version: T.version, language: lang,
     agreed: true, microphone: chosen("microphone"), microphone_settings: []};
   if (consent.microphone === "other") consent.microphone_other = $("other").value.trim();
   for (const id of ["sex", "age", "tajweed", "riwayah"]) if (chosen(id)) consent[id] = chosen(id);
@@ -4060,7 +4048,6 @@ function showSend() {
   $("share").textContent = t(ONLINE ? "send" : "save");
   $("share").disabled = sent === "sending";
   $("share").hidden = sent === "sent";
-  $("another").hidden = sent !== "sent";
   $("more").hidden = sent === "sending" || sent === "sent" || full();
   $("saved").textContent = sent ? t(sent, {f: makeFile().name}) : "";
 }
