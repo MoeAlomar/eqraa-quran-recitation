@@ -204,9 +204,11 @@ const PIECE = 8320, QUIET = 20, LATE = 5;       // samples per turn (0.52 s); ro
 function liveColours(rate) {
   const all = chosen(), words = [...$("text").querySelectorAll(".w")], ear = listener(), slower = resampler(rate);
   let waiting = [], count = 0, stopped = false, working = null;
+  const known = new Map();          // a word keeps its colour until there is a new one, so nothing blinks
   function colour(colours) {
+    for (const [n, c] of colours) known.set(n, c);
     words.forEach((el, n) => {
-      const c = colours.get(n), was = el.classList.contains("good") || el.classList.contains("wrong");
+      const c = known.get(n), was = el.classList.contains("good") || el.classList.contains("wrong");
       el.classList.toggle("good", c === true);
       el.classList.toggle("wrong", c === false);
       if (c !== undefined && !was) el.scrollIntoView({ block: "nearest" });
@@ -216,7 +218,7 @@ function liveColours(rate) {
     try {
       while (!stopped && count >= PIECE) {
         // A slow phone can fall behind. Then we stop colouring, and the check at the end still works.
-        if (count > LATE * 16000) { stopped = true; colour(new Map()); document.body.classList.remove("hide"); say("هذا الجهاز بطيء، فستظهر الألوان بعد أن تنتهي."); break; }
+        if (count > LATE * 16000) { stopped = true; known.clear(); colour(known); document.body.classList.remove("hide"); say("هذا الجهاز بطيء، فستظهر الألوان بعد أن تنتهي."); break; }
         const x = new Float32Array(count);
         let at = 0; for (const p of waiting) { x.set(p, at); at += p.length; }
         waiting = [x.slice(PIECE)]; count -= PIECE;
