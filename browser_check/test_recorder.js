@@ -64,8 +64,8 @@ async function finished() {
 }
 let sent = 0;
 
-// 1. Someone records everything, in set 3.
-await open("#3");
+// 1. Someone records everything, as a training voice.
+await open("#train");
 await shot("1-consent-ar");
 assert.equal(await ready(), false);
 await page.fill("#name", " ");
@@ -86,10 +86,15 @@ await page.check("input[value='a little']", { force: true });
 await page.check("input[value=woman]", { force: true });
 await page.check("input[value='18-39']", { force: true });
 await page.click("#go");
+assert.equal(await page.isVisible("#rec"), false);        // the tips come first
+await shot("1c-tips-ar");
+await page.click("#begin");
 await shot("2-recite-ar");
-const clips = await page.evaluate(() => clips);
-for (const i of clips.keys()) {
-  assert.equal(await page.textContent("#text"), await page.evaluate(id => PAGE.ayat[id], clips[i].id));
+for (let i = 0; i < 10; i++) {                             // the counter goes to 8, and they go on for 2 more
+  const c = await page.evaluate(() => clips[at]);
+  assert.equal(c.speed, i % 8 < 4 ? "normal" : "fast");
+  assert.equal(await page.textContent("#text"), await page.evaluate(id => PAGE.ayat[id], c.id));
+  assert.equal(await page.textContent("#place"), await page.evaluate(([k, n]) => t(k, { n }), [i < 8 ? "place" : "place_more", i + 1]));
   await page.click("#rec");
   await recording();
   await page.waitForTimeout(1100);
@@ -97,18 +102,23 @@ for (const i of clips.keys()) {
   await page.click("#rec");
   await page.waitForFunction(() => !live && !busy);
   if (i === 5) await shot("4-recorded-ar");
-  await page.click("#next");
+  assert.equal(await page.isVisible("#enough"), i === 7);
+  if (i === 7) await shot("4b-eight-ar");
+  await page.click(i < 9 ? "#next" : "#early");
 }
+const clips = await page.evaluate(() => clips);
 const all = await finished();
 await shot("5-send-ar");
-assert.match(all.name, /^eqraa_set3_[A-HJ-NP-Z2-9]{8}\.zip$/);
-assert.equal(clips.length, 8);
+assert.match(all.name, /^eqraa_[A-HJ-NP-Z2-9]{8}\.zip$/);
+assert.equal(clips.length, 10);
 assert.deepEqual(Object.keys(all.files), ["consent.json", ...clips.map(c => `${c.name}.wav`)]);
 const plan = JSON.parse(fs.readFileSync(new URL("../fast_test/volunteer_ayat.json", import.meta.url)));
-assert.deepEqual([...new Set(clips.map(c => c.id))].sort(), [...plan.shared, ...plan.sets[3]].sort());
-assert.deepEqual(Object.keys(all.consent), ["code", "person", "name", "set", "date", "consent_text_version", "language", "agreed", "microphone", "microphone_settings", "sex", "age", "tajweed", "riwayah"]);
+const train = new Set(plan.train.map(k => k.map(n => String(n).padStart(3, "0")).join("")));
+assert.equal(new Set(clips.map(c => c.id)).size, 10);     // no ayah twice
+assert.ok(clips.every(c => train.has(c.id)));             // and no test ayah
+assert.deepEqual(Object.keys(all.consent), ["code", "device", "name", "group", "date", "consent_text_version", "language", "agreed", "microphone", "microphone_settings", "sex", "age", "tajweed", "riwayah"]);
 assert.deepEqual([all.consent.tajweed, all.consent.riwayah], ["a little", "hafs"]);
-assert.deepEqual([all.consent.set, all.consent.agreed, all.consent.sex, all.consent.microphone], ["3", true, "woman", "wired headset"]);
+assert.deepEqual([all.consent.group, all.consent.agreed, all.consent.sex, all.consent.microphone], ["train", true, "woman", "wired headset"]);
 assert.match(all.consent.date, /^\d{4}-\d\d-\d\d$/);
 assert.equal(all.consent.microphone_settings.length, 1);  // the same for every clip, and no device name
 assert.deepEqual(Object.keys(all.consent.microphone_settings[0]), ["noiseSuppression", "echoCancellation", "autoGainControl", "sampleRate"]);
@@ -116,20 +126,39 @@ const wav = all.files[`${clips[0].name}.wav`];
 assert.equal(wav.readUInt32LE(24), 16000);
 assert.ok(wav.length > 32000);
 
-if (server) {                                             // the same person gets other ayat, but stays a training voice
+if (server) {                                             // one set from each device
   await shot("5b-sent-ar");
-  await page.click("#another");
-  const next = await page.evaluate(() => consent);
-  assert.equal(next.person, all.consent.person);
-  assert.notEqual(next.code, all.consent.code);
-  assert.ok("12456".includes(next.set), next.set);
-  assert.equal(await page.evaluate(() => takes.size + at), 0);
+  assert.equal(await page.isVisible("#more"), false);
   await page.reload();
-  assert.equal(await page.inputValue("#name"), "Test name");
+  assert.deepEqual([await page.isVisible("#already"), await page.isVisible("#consent")], [true, false]);
+  await shot("5c-already-ar");
 }
 
+// How the page draws. 200 people: about 1 in 5 is a test voice, and the ayat with the fewest recordings come first.
+const drawn = await page.evaluate(() => {
+  const all = Object.keys(PAGE.ayat).filter(id => !PAGE.test.includes(id)), before = [consent, clips, counts];
+  const person = group => { consent = { group }; clips = []; while (!full()) addClip(); return clips.map(c => c.id); };
+  counts = Object.fromEntries(all.slice(60).map(id => [id, 1]));
+  const least = person("train").filter(id => boost(id) === 1), rare = new Set(all.slice(0, 60));
+  counts = {};
+  location.hash = "";
+  const test = person("test"), many = Array.from({ length: 140 }, () => person("train")).flat(),
+    part = (ids, w) => ids.filter(id => boost(id) === w).length / ids.length, kinds = [2, 1.5, 1].map(w => ({ w, list: part(all, w), drawn: part(many, w) })),
+    groups = Array.from({ length: 200 }, () => newGroup());
+  [consent, clips, counts] = before;
+  return { kinds, least: least.every(id => rare.has(id)), n: [new Set(least).size, new Set(test).size],
+    test: test.slice(0, 16).sort().join() === [...PAGE.test].sort().join(), tests: groups.filter(g => g === "test").length };
+});
+assert.deepEqual([drawn.least, drawn.test, drawn.n[1]], [true, true, 30]);
+const sum = drawn.kinds.reduce((n, k) => n + k.w * k.list, 0);
+for (const k of drawn.kinds) {                             // ظ 2 times, ض and غ 1.5 times, the rest once
+  assert.ok(Math.abs(k.drawn - k.w * k.list / sum) < 0.03, JSON.stringify(k));
+  console.log(`${k.w} times: ${(100 * k.list).toFixed(1)}% of the list, ${(100 * k.drawn).toFixed(1)}% of 4,200 drawn`);
+}
+assert.ok(drawn.tests > 15 && drawn.tests < 75, `${drawn.tests} of 200 are test voices`);
+
 // 2. Someone in English stops after two clips.
-await open();
+await open("#test");
 await page.click("#language");
 assert.equal(await page.isVisible("#other"), false);
 await page.fill("#name", "Someone");
@@ -144,23 +173,29 @@ assert.equal(await ready(), false);                       // taking the tick awa
 await page.check("#agree");
 await shot("6-consent-en");
 await page.click("#go");
+await page.click("#begin");
 await record(); await page.click("#next"); await record();
 await page.click("#early");
 const some = await finished();
 await shot("7-send-en");
 assert.equal(Object.keys(some.files).length, 3);
-assert.ok(some.consent.set in plan.sets);
+assert.equal(some.consent.group, "test");
+assert.ok(Object.keys(some.files).slice(1).every(f => plan.test.includes(f.split("_")[0])));
 assert.deepEqual([some.consent.microphone, some.consent.microphone_other], ["other", "Car microphone"]);
 
-// 3. Every ayah fits a small phone.
+// 3. Every ayah fits a small phone. (Checking all of them takes a while.)
 await page.setViewportSize({ width: 360, height: 640 });
-await page.click("#more");
+const low = [];
+if (server) {
+  await page.evaluate(() => { consent = { group: "test" }; clips = []; at = 0; addClip(); go("recite"); show(); });
+} else await page.click("#more");
 for (const id of await page.evaluate(() => Object.keys(PAGE.ayat))) {
   await page.evaluate(id => { clips[at] = { name: "x", id, speed: "normal" }; show(); }, id);
   const [wide, tall] = await page.evaluate(() => [document.documentElement.scrollWidth, $("rec").getBoundingClientRect().bottom]);
   assert.ok(wide <= 360, `${id} is too wide`);
-  if (tall > 640) console.log(`note: ${id} pushes the record button to ${Math.round(tall)} of 640 pixels`);
+  if (tall > 640) low.push([Math.round(tall), id]);
 }
+if (low.length) console.log(`note: ${low.length} ayat push the record button below 640 pixels, at most to ${low.sort((a, b) => b[0] - a[0])[0]}`);
 
 // 4. Deleting with the code.
 await open();
@@ -173,6 +208,12 @@ if (server) {
     await page.waitForFunction(a => $("removed").textContent === t(a), answer);
   }
   await shot("8-delete-ar");
+  await page.evaluate(() => { remember({ sent: "AAAAAAAA" }); once(); });
+  assert.equal(await page.isVisible("#consent"), false);
+  await page.fill("#removeCode", all.consent.code);
+  await page.evaluate(code => remember({ sent: code }), all.consent.code);
+  await page.click("#removeGo");
+  await page.waitForFunction(() => !$("consent").hidden);   // whoever deletes may take part again
 }
 
 // The page may talk only to its own server, even on purpose.

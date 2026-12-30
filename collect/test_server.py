@@ -27,8 +27,8 @@ class Receiver(unittest.TestCase):
         import server
         self.s = importlib.reload(server)
         self.web = TestClient(self.s.app)
-        self.consent = {"code": "ABCDEFGH", "person": "PPPPPPPP", "name": "x", "set": "3", "agreed": True, "riwayah": "hafs", "consent_text_version": self.s.TEXT["version"]}
-        self.clip = f"{self.s.PLAN['sets']['3'][0]}_normal.wav"
+        self.consent = {"code": "ABCDEFGH", "device": "DDDDDDDD", "name": "x", "group": "train", "agreed": True, "riwayah": "hafs", "consent_text_version": self.s.TEXT["version"]}
+        self.clip = f"{min(self.s.TRAIN)}_normal.wav"
 
     def tearDown(self):
         self.dir.cleanup()
@@ -58,22 +58,35 @@ class Receiver(unittest.TestCase):
             "not a zip": b"hello", "empty": b"",
             "compressed": self.zip(how=zipfile.ZIP_DEFLATED),
             "path": self.zip({"../../evil.wav": wav()}),
-            "another set's ayah": self.zip({"f01_normal.wav": wav()}),
+            "a training voice with a test ayah": self.zip({"f01_normal.wav": wav()}),
             "not a WAV": self.zip({self.clip: b"<script>" * 9}),
             "wrong speed": self.zip({self.clip: wav(rate=44100)}),
             "too long": self.zip({self.clip: wav(61)}),
             "bad code": self.zip(code="../../../x"),
             "old consent text": self.zip(consent_text_version="1"),
             "nobody agreed": self.zip(agreed=False), "agreed is a word": self.zip(agreed="yes"),
-            "set is a list": self.zip(set=["3"]), "no code": self.zip(code=None),
+            "group is a list": self.zip(group=["train"]), "31 ayat": self.zip({f"{i}_normal.wav": wav(0.4) for i in sorted(self.s.TRAIN)[:31]}), "no group": self.zip(group=None), "an ayah we never ask for": self.zip({"002282_normal.wav": wav()}), "no speed": self.zip({"001002.wav": wav()}), "no code": self.zip(code=None),
             "long microphone name": self.zip(microphone_other="x" * 61),
             "extra field": self.zip(phone="1"), "unknown age": self.zip(age="12"), "age is a list": self.zip(age=["18-39"]), "no name": self.zip(name=" "), "long name": self.zip(name="x" * 41),
-            "bad person": self.zip(person="x"),
+            "bad person": self.zip(device="x"),
             "unknown tajweed answer": self.zip(tajweed="expert"), "Warsh": self.zip(riwayah="warsh"), "no riwayah": self.zip(riwayah=None),
         }
         for why, data in bad.items():
             self.assertEqual(self.send(data), 422, why)
         self.assertEqual(self.stored(), [])
+
+    def test_counts_and_test_voices(self):
+        self.assertEqual(self.web.get("/counts").json(), {})
+        ayah = self.clip[:6]
+        self.send(self.zip()); self.send(self.zip())                                       # the same file twice
+        self.assertEqual(self.web.get("/counts").json(), {ayah: 1})
+        self.assertEqual(self.send(self.zip({"f01_fast.wav": wav(), self.clip: wav()}, code="BBBBBBBB", device="BBBBBBBB", group="test")), 201)
+        self.assertEqual(self.web.get("/counts").json(), {ayah: 1})          # only training voices count
+
+    def test_one_set_from_each_device(self):
+        self.assertEqual([self.send(self.zip()), self.send(self.zip())], [201, 201])       # our answer got lost, so the phone sends it again
+        self.assertEqual(self.send(self.zip(code="BBBBBBBB")), 409)
+        self.assertEqual(self.send(self.zip(code="BBBBBBBB", device="QQQQQQQQ")), 201)    # another phone
 
     def test_limits(self):
         self.s.MAX_FILE = 1000
@@ -90,6 +103,8 @@ class Receiver(unittest.TestCase):
         self.assertEqual(self.web.delete("/recordings/ABCDEFGH").status_code, 204)
         self.assertEqual(self.stored(), [])
         self.assertEqual(self.send(self.zip()), 410)          # it can't come back by accident
+        self.assertNotIn("DDDDDDDD", (Path(self.dir.name) / "devices.txt").read_text())
+        self.assertEqual(self.send(self.zip(code="BBBBBBBB")), 201)       # the device may send a new recording
 
     def test_nothing_can_be_listed_or_downloaded(self):
         self.send(self.zip())
@@ -97,7 +112,7 @@ class Receiver(unittest.TestCase):
             self.assertIn(self.web.get(path).status_code, (404, 405), path)
 
     def test_fetch_copies_and_applies_deletions(self):
-        self.send(self.zip()); self.send(self.zip(code="BBBBBBBB"))
+        self.send(self.zip()); self.send(self.zip(code="BBBBBBBB", device="BBBBBBBB"))
         here = Path(self.dir.name) / "here"
 
         def tar():

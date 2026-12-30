@@ -139,7 +139,7 @@ class Exceptions(unittest.TestCase):
 class Data(unittest.TestCase):
     def test_every_clip_is_readable(self):
         clips = load_clips()
-        self.assertEqual(len(clips), 80 + 96)   # both tests, and 48 new volunteer ayat
+        self.assertEqual(len(clips), 80 + 2 * 3160)   # both tests, and the volunteers' ayat at two speeds
         for c in clips.values():
             exp = expected_sounds(c["sounds"], VOCAB)
             self.assertTrue(exp.judged)

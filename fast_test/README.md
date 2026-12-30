@@ -63,10 +63,13 @@ Few errors on correct ayat isn't enough to choose a model: one that corrects mis
 
 `record_others.html` works on phones and computers, in Arabic and English. [collect/](../collect/README.md) puts it online and receives the recordings. Opened as a file, the same page saves a zip instead of sending it.
 
-- **Each visit is one set of 8 ayat, 4 at the usual speed and 4 fast.** The page remembers on the device which sets were sent, and gives another one next time. A link ending in `#3` gives set 3. Without it, the page picks a set by chance.
-- **Sets 1 to 6 are for training.** They hold 48 new ayat from 48 surahs, chosen by `pick_ayat.py` so that every set has ض ظ ص س ع. More different ayat means the model can't do well by remembering a few.
-- **Sets 7 and 8 are for testing only.** They are 16 of the 20 ayat above, so results can be compared. Never train on these 20.
-- **A person is a training voice or a testing voice, never both.** `person` in consent.json is the same for every visit from one device. People write a name or a nickname, so also look for the same name on two devices.
+- **Everyone gets their own random ayat, 4 at the usual speed, then 4 fast, and so on.** A counter runs to 8. After that people go on if they like, up to 30 ayat per person, so that no single voice outweighs the others.
+- **One set from each device.** The device remembers that it has sent, and the server refuses a second set from it, unless the first one was deleted. Nobody signs in, so a person who clears the browser or changes device can still send twice, and a family that shares one phone can send only once.
+- **The page never sounds like a test.** We want the way people recite every day, so it says nothing about slips or mistakes. Before the first ayah it only asks for each ayah once, without repeating words.
+- **The ayat come from 3,160 of the Quran's 6,236.** `pick_ayat.py` keeps every ayah of 3 to 12 words, and leaves out our test ayat, sajda ayat, a few with special readings, and passages shared with a public test set.
+- **The draw is even.** The page takes one of the ayat that have the fewest recordings so far, each with the same chance. Three rare letters get help: ayat with ظ come up 2 times as often as by plain chance, and ayat with ض or غ 1.5 times (`BOOST` in `volunteers.html`). The help is spread over all the ayat that have them. The server gives the page only the number of recordings of each ayah.
+- **One device in 5 is for test voices.** They first read the same 16 of the 20 ayat above, in random order, so that results can be compared, then random ayat. A link ending in `#test` makes a test voice, and `#train` a training voice. Never train on the 20 ayat, or on anything from a test voice.
+- **A person is a training voice or a testing voice, never both.** `group` in consent.json says which. People write a name or a nickname, so also look for the same name on two devices.
 - **No recording without agreeing to the policy.** The server checks this too.
 - **Hafs only.** The page asks which riwayah people will recite in. Its text is Hafs, so someone who picks Warsh is thanked and can't start, and the server refuses anything but Hafs. Warsh needs a verified Warsh text first.
 - **Age and tajweed knowledge are optional questions.** The tajweed answer is what people say about themselves, not a tested level.
