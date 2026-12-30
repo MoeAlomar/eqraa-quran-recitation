@@ -13,8 +13,10 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / d) for d in ("word_test", "quranmb", "fast_test", "swap_test")]
 from build import MOSHAF  # noqa: E402
 from follow import written  # noqa: E402
+from similar import forms_of  # noqa: E402
 from vowels import pair_vowels  # noqa: E402
 
+HERE = Path(__file__).resolve().parent
 FIRST, LAST = 78, 114
 
 
@@ -56,7 +58,8 @@ def main():
             if "".join(c for c, _ in pairs) != want:
                 raise ValueError(f"{sura}:{aya}: the vowels don't line up")
             row = {"text": text, "want": want, "word": word, "at": place(text, sounds, len(want)),
-                   "vowels": [v for _, v in pairs]}
+                   "vowels": [v for _, v in pairs],
+                   "forms": [sorted(f) for f in forms_of(text.split(), want, word)]}
             if (sura, aya) in both:
                 e = both[sura, aya]
                 if want.count(e["sound"]) != 1:
@@ -69,5 +72,39 @@ def main():
     print(f"{len(suras)} suras, {sum(len(s['ayat']) for s in suras)} ayat, {len(data.encode()) // 1024} KB")
 
 
+def cases():
+    """verse_cases.json: random changes to the sounds of the ayat, with the marks of word_test/verse.py. Sounds only, no text."""
+    import random
+    from verse import judge
+    r, out = random.Random(1), []
+    ayat = [a for s in json.loads((HERE / "ayat.json").read_text(encoding="utf-8")) for a in s["ayat"] if len(a["want"]) < 60]
+    for a in r.sample(ayat, 150):
+        want = list(zip(a["want"], a["vowels"], strict=True))
+        said = [[c, v] for c, v in want]
+        for _ in range(r.randrange(1, 4)):
+            k = r.randrange(len(said))
+            how = r.choice(["swap", "drop", "add", "vowel", "back", "cut"])
+            if how == "swap":
+                said[k][0] = r.choice("سذطهعلمنوف")
+            elif how == "drop":
+                del said[k]
+            elif how == "add":
+                said[k:k] = [[c, ""] for c in r.sample("هموفنكت", r.randrange(1, 4))]
+            elif how == "vowel":
+                said[k][1] = r.choice("\u064e\u064f\u0650")
+            elif how == "back":
+                said[k:k] = [list(x) for x in said[max(0, k - 6):k]]
+            else:
+                del said[:k // 2]
+            said = said or [["ب", ""]]
+        m = judge(want, a["word"], [tuple(x) for x in said], [set(f) for f in a["forms"]])
+        out.append({"want": a["want"], "word": a["word"], "vowels": a["vowels"], "forms": a["forms"],
+                    "said": "".join(c for c, _ in said), "heard": [v for _, v in said], "added": m.added,
+                    "marks": {w: [[x.kind, x.want[-1:], x.heard[-1:] if x.kind == "vowel" else x.heard] for x in f]
+                              for w, f in sorted(m.words.items())}})
+    (HERE / "verse_cases.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    print(len(out), "cases,", sum(len(c["marks"]) for c in out), "marked words")
+
+
 if __name__ == "__main__":
-    main()
+    cases() if "--cases" in sys.argv else main()

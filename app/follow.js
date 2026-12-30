@@ -2,6 +2,7 @@
 export const CONSONANTS = "ءبتثجحخدذرزسشصضطظعغفقكلمنهوي";
 const VOWELS = "\u064e\u064f\u0650";          // fatha, damma, kasra
 const ADDED = 3, JUMP = ADDED + 1.5;
+const BEFORE_WORD = "وفبلس";          // may be joined to the front of a word. Other extra sounds go to the word before.
 
 // The consonants of a transcript. Repeats side by side are one sound, but not with a vowel between them.
 export function consonants(sounds) {
@@ -119,9 +120,63 @@ export function judge(want, word, said, { also = {}, ends = [], vowels = null } 
     vowels: sorted([...other].filter(k => !right.has(k) && !wrong.includes(word[k]))) };
 }
 
+// The rule of word_test/verse.py: any difference from the recited ayah makes the whole word wrong.
+// {words: Map of word -> [{kind, want, heard, k}], added, start, end}. kind: word, letter, extra or vowel. k: the place in the
+// ayah, or null for sounds before or after the word. `forms`: every correct way of saying each word, so tajweed isn't judged.
+export function check(want, word, said, { forms, vowels, also = {}, ends = [] }) {
+  const { steps, start, end } = follow(want, word, said, ends);
+  const readings = new Map(), size = new Map(), added = [], words = new Map();
+  for (const w of word) size.set(w, (size.get(w) || 0) + 1);
+  let now = new Map(), last = null, run = "", place = start;
+  for (const x of [...steps, "end"]) {
+    const jump = !Array.isArray(x);
+    if (!jump && x[0] === null) { run += x[1]; continue; }
+    const w = jump ? null : word[x[0]];
+    if (run.length >= ADDED) { added.push(place < word.length ? word[place] : word.at(-1) + 1); run = ""; }
+    if (last !== null && last !== w) now.get(last).trail = run;
+    if (jump) { now = new Map(); last = null; run = ""; continue; }
+    const [k, c, at] = x;
+    place = k + 1;
+    let r = now.get(w);
+    if (!r) {
+      now.set(w, r = { core: "", lead: run, trail: "", ok: 0, gone: 0, bad: [] });
+      if (!readings.has(w)) readings.set(w, []);
+      readings.get(w).push(r);
+    } else if (run) { r.core += run; r.bad.push({ kind: "extra", want: "", heard: run, k }); }
+    run = ""; last = w;
+    r.core += c ?? "";
+    if (c === null) r.gone++;
+    if (c === want[k]) {
+      r.ok++;
+      const a = vowels.want[k], b = vowels.said[at];
+      if (a && b && a !== b) r.bad.push({ kind: "vowel", want: a, heard: b, k });
+    } else if (c === null || c !== also[k]) r.bad.push({ kind: "letter", want: want[k], heard: c ?? "", k });
+  }
+  const fits = (sounds, w) => !!forms[w]?.includes(sounds), of = w => readings.get(w) || [];
+  // One or two extra sounds beside the word that no correct way of saying it or its neighbour explains.
+  const beside = (w, { lead, trail, core }) => [
+    trail && !fits(core + trail, w) && !BEFORE_WORD.includes(trail[0]) && !of(w + 1).some(x => fits(trail + x.core, w + 1)) && trail,
+    lead && !fits(lead + core, w) && (BEFORE_WORD.includes(lead[0]) || !readings.has(w - 1)) &&
+      !of(w - 1).some(x => fits(x.core + lead, w - 1)) && lead,
+  ].filter(Boolean).map(heard => ({ kind: "extra", want: "", heard, k: null }));
+  const skipped = new Set([...word.slice(0, start), ...word.slice(end)]);
+  for (const [w, n] of size) {
+    if (skipped.has(w)) continue;
+    const all = of(w), ok = Math.max(0, ...all.map(r => r.ok));
+    if (n > 1 ? 2 * (n - ok) > n : Math.min(...all.map(r => r.gone), all.length ? Infinity : 1)) {
+      words.set(w, [{ kind: "word", want: "", heard: all.find(r => r.ok === ok)?.core ?? "", k: null }]);
+      continue;
+    }
+    // A word said more than once is right if one of the readings is.
+    const found = all.map(r => [...(fits(r.core, w) ? r.bad.filter(m => m.kind === "vowel") : r.bad), ...beside(w, r)]);
+    if (found.every(f => f.length)) words.set(w, found.reduce((a, b) => b.length < a.length ? b : a));
+  }
+  return { words, added, start: word[start] ?? 0, end: word[end] ?? word.at(-1) + 1 };
+}
+
 // Several ayat of one sura as one text. Words are counted through all of them.
 export function join(ayat) {
-  const out = { want: "", word: [], also: {}, vowels: [], ends: [], where: [], words: [] };
+  const out = { want: "", word: [], also: {}, vowels: [], ends: [], where: [], words: [], forms: [] };
   ayat.forEach((a, n) => {
     const base = out.words.length, shift = out.want.length;
     if (n) out.ends.push(shift);
@@ -130,6 +185,7 @@ export function join(ayat) {
     out.want += a.want;
     out.word.push(...a.word.map(w => w + base));
     out.vowels.push(...a.vowels);
+    out.forms.push(...a.forms);
     out.where.push(...a.at.map(at => ({ ayah: n, at })));
     for (const [k, c] of Object.entries(a.also || {})) out.also[+k + shift] = c;
   });

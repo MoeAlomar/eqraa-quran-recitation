@@ -4,12 +4,12 @@ Pick ayat from the last thirtieth of the Quran, recite them, and see which words
 Everything runs inside the page: after loading, the browser refuses every request the page might make.
 
 ```
-microphone -> Muaalem FastConformer -> consonants heard -> rules of word_test/follow.py -> marks
+microphone -> Muaalem FastConformer -> consonants heard -> rules of word_test/verse.py -> marks
 ```
 
-- **Red word:** forgotten or wrong. **"كلمة زائدة":** an added word. **Red underlined letter:** another consonant was heard,
-  or none (transcribe and compare). A letter is also
-  underlined when another vowel was heard than the right one; a vowel that wasn't heard is never marked. GOP isn't in the page yet.
+- **Red word:** forgotten, or something in it was heard differently from the ayah: a consonant, a vowel, or an added sound. Tapping it
+  says what was heard. A vowel that wasn't heard is never marked, and neither is saying a word with or without tajweed.
+  **"كلمة زائدة":** an added word. GOP isn't in the page.
 - Repeats, restarts and starting at the third word or later aren't mistakes. Grey words were skipped by a late start,
   or come after the ayah where the reciter stopped. The page then says which ayat were not recited.
 - Whatever comes before the first word isn't marked, because it may be the isti'adha or the basmala.
@@ -28,7 +28,9 @@ On Windows you can double-click `app\start.cmd`.
 `app/host.sh` gets the app and the model on a Linux server and serves them on port 8080 (`app/Caddyfile`). The command is at its top.
 The server only hands out files; recordings never reach it. A first visit downloads about 133 MB.
 
-- `follow.js`: the rules, checked against the Python ones with `cases.json` (made-up sounds). `node --test app/test_follow.js`
+- `follow.js`: the rules, checked against the Python ones with `cases.json` and `verse_cases.json`
+  (`build.py --cases`). `node --test app/test_follow.js`
+- `node app/test_page.cjs` tests the page with a stand-in for the model.
 - `build.py` writes `ayat.json`: the text, unchanged, and its consonants and vowels.
 
 ## Measure a phone
@@ -38,6 +40,9 @@ minute, and shows how long someone would wait after reciting. It uses no microph
 because memory ran out, the next visit says at which step. `node app/test_phone.cjs` tests the page with a stand-in for the model.
 
 ## Known false marks
+
+Any mistake marks the whole word, so one misheard letter turns a correct word red: 17 of 274 correct words in Moe's clips, 1 of 123 in
+al-Qahtani's and 656 of 3,839 (17%) in QuranMB. It marks 1,076 of the 1,442 words that QuranMB's experts heard as wrong (75%).
 
 Vowels, measured on Muaalem FastConformer: on correct vowels, another one was heard 0 of 704 times in our own clips and 361 of
 14,178 times (2.5%) in QuranMB, so 206 of 753 fully correct QuranMB clips would get at least one wrong mark. Of the real vowel
