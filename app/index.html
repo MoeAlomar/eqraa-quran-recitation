@@ -36,8 +36,9 @@ main { padding-block:1.5rem; display:grid; align-content:center; gap:1.25rem; }
 #text .w { border-radius:.3rem; scroll-margin-block:7rem; }
 #text .good { color:var(--green); }
 #text .wrong { color:var(--red); background:linear-gradient(#f7d9da, #f7d9da) center 65%/100% 62% no-repeat; }
-#text .wrong[role=button] { cursor:pointer; }
-#text .open { outline:2px solid var(--red); outline-offset:.05em; }
+#text [role=button] { cursor:pointer; }
+#text .note:not(.wrong) { text-decoration:underline dotted #a86f00 .09em; text-underline-offset:.5em; }
+#text .open { outline:2px solid currentColor; outline-offset:.05em; }
 #text .bad { text-decoration:underline; text-decoration-thickness:.09em; text-underline-offset:.5em; }
 #text .skipped { opacity:.4; }
 #text .added { font:600 .85rem/1 Body; color:#fff; background:var(--red); padding:.3rem .6rem; border-radius:1rem; vertical-align:middle; }
@@ -92,10 +93,11 @@ details p { margin-top:.5rem; } details a { color:inherit; }
   <p id="say" role="status">يجري تحميل النموذج. أول مرة تأخذ وقتًا أطول.</p>
   <div class="options">
     <label><input id="hide" type="checkbox"> أخفِ الآيات وأنا أتلو</label>
+    <label><input id="tajweed" type="checkbox"> نبّهني إلى القلقلة (تجربة)</label>
   </div>
   <p class="notice">هذا المعلّم القرآني نموذج ذكاء اصطناعي قد يخطئ؛ فهو للإعانة فقط ولا يُعتمد عليه، وليس بديلاً عن معلّمٍ مُتقِنٍ مُجاز؛ لأنّ القرآن لا يُؤخذ إلا بالمشافهة.</p>
   <details><summary>عن الأداة</summary>
-    <p>صوتك يبقى في هذه الصفحة ولا يُرسل إلى أي مكان. تتحقق هذه النسخة من الكلمات والحروف والحركات، ولا تتحقق من المدود ولا أحكام التجويد.</p>
+    <p>صوتك يبقى في هذه الصفحة ولا يُرسل إلى أي مكان. تتحقق هذه النسخة من الكلمات والحروف والحركات، ولا تتحقق من المدود ولا أحكام التجويد، إلا القلقلة إن اخترتها، وهي تجربة.</p>
     <p lang="en" dir="ltr">This Quranic Teacher is an artificial-intelligence model that may make mistakes. It is intended for assistance only and must not be relied upon. It is not a replacement for a proficient, authorized teacher, because the Quran is only received through oral transmission (mushafahah).</p>
     <p lang="en" dir="ltr">Quran text: <a href="https://tanzil.net">Tanzil Project</a>, Uthmani 1.1, CC BY 3.0, unchanged. Model: <a href="https://huggingface.co/obadx/muaalem-fastconformer-base-v1">muaalem-fastconformer-base-v1</a> by obadx, unchanged, under the <a href="/model/LICENSE">Quran Muaalem License 1.1</a> (<a href="/model/NOTICE">notice</a>). Runtime: LiteRT.js, Apache-2.0.</p>
   </details>
@@ -104,7 +106,7 @@ details p { margin-top:.5rem; } details a { color:inherit; }
 <script src="/recorder.js"></script>
 <script type="module">
 import { load, listen, listener, resampler, readWav } from "/engine.js";
-import { check as compare, forgiveStart, join, live, pairVowels } from "./follow.js";
+import { check as compare, forgiveStart, hearBounces, join, live, missedBounces, pairVowels } from "./follow.js";
 const $ = id => document.getElementById(id), say = t => $("say").textContent = t;
 const digits = n => n.toLocaleString("ar-SA-u-nu-arab");
 let suras, mic, colours = null, ready = false, last = null, url = null;     // last: the marks now on the screen
@@ -151,24 +153,27 @@ function reason({ kind, want, heard, k }, all) {
   if (kind === "vowel") return `سمعت ${vowelNames[heard]} بدل ال${vowelNames[want]} على حرف ${all.want[k]}`;
   return heard ? `سمعت ${heard} بدل ${want}` : `لم أسمع حرف ${want}`;
 }
-function explain(el, word, found, all) {
+function explain(el, word, found, notes, all) {
   $("text").querySelector(".open")?.classList.remove("open");
   el.classList.add("open");
-  $("why").textContent = `${word.text}: ${found.map(m => reason(m, all)).join("، ")}.`;
+  $("why").textContent = `${word.text}: ${[...found.map(m => reason(m, all)), ...notes.map(k => `لم أسمع القلقلة على حرف ${all.want[k]}`)].join("، ")}.`;
   $("why").hidden = false;
 }
 function draw() {
   const { s, from, to } = range(), all = join(s.ayat.slice(from, to + 1)), text = $("text");
   text.replaceChildren();
+  const tajweed = $("tajweed").checked && last ? last.notes : [];
   all.words.forEach((w, n) => {
     if (last?.added.includes(n)) text.append(span("added", "كلمة زائدة"), " ");
     const found = last?.words.get(n), el = drawWord(w, (found || []).filter(m => m.k !== null).map(m => all.where[m.k].at));
-    if (found) {
-      el.classList.add("wrong");
-      Object.assign(el, { role: "button", tabIndex: 0, onclick: () => explain(el, w, found, all),
+    const notes = tajweed.filter(k => all.word[k] === n);
+    if (found) el.classList.add("wrong");
+    else if (last && n >= last.start && n < last.end) el.classList.add("good");
+    if (notes.length) el.classList.add("note");
+    if (found || notes.length) {
+      Object.assign(el, { role: "button", tabIndex: 0, onclick: () => explain(el, w, found || [], notes, all),
         onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.click(); } } });
     }
-    else if (last && n >= last.start && n < last.end) el.classList.add("good");
     if (last && (n < last.start || n >= last.end)) el.classList.add("skipped");
     text.append(el, " ");
     if (all.words[n + 1]?.ayah !== w.ayah) text.append(span("n", digits(from + w.ayah + 1)), " ");
@@ -183,6 +188,7 @@ function draw() {
   if (last.words.size) parts.push(`كلمات خاطئة أو منسية: ${digits(last.words.size)}`);
   if (last.added.length) parts.push(`كلمات زائدة: ${digits(last.added.length)}`);
   $("result").textContent = (parts.length ? parts.join("، ") : "لم ألحظ خطأ.") + (last.words.size ? ". اضغط على الكلمة الحمراء لترى ما سمعته." : "");
+  if (tajweed.length) $("result").textContent += ` تنبيهات القلقلة: ${digits(tajweed.length)}. اضغط على الكلمة التي تحتها نقاط.`;
   $("result").hidden = false;
 }
 
@@ -190,12 +196,13 @@ const chosen = () => { const { s, from, to } = range(); return join(s.ayat.slice
 // What was heard, split into consonants and their vowels
 function heard(text, all) {
   const pairs = pairVowels(text);
-  return [pairs.map(p => p[0]).join(""), { ...all, vowels: { want: all.vowels, said: pairs.map(p => p[1]) } }];
+  return [pairs.map(p => p[0]).join(""), { ...all, vowels: { want: all.vowels, said: pairs.map(p => p[1]) }, bounce: { want: all.bounces, said: hearBounces(text) } }];
 }
 // audio -> marks for the ayat on the screen
 async function check(audio) {
   const all = chosen(), [said, options] = heard((await listen(audio)).text, all);
-  return { ...forgiveStart(compare(all.want, all.word, said, options)), said };
+  const marks = forgiveStart(compare(all.want, all.word, said, options));
+  return { ...marks, notes: missedBounces(marks.steps, options), said };
 }
 
 // Colour the words while the reciter is still speaking. hear(samples) takes the microphone's pieces, stop() ends it.
@@ -205,12 +212,13 @@ function liveColours(rate) {
   const all = chosen(), words = [...$("text").querySelectorAll(".w")], ear = listener(), slower = resampler(rate);
   let waiting = [], count = 0, stopped = false, working = null;
   const known = new Map();          // a word keeps its colour until there is a new one, so nothing blinks
-  function colour(colours) {
+  function colour(colours, notes = []) {
     for (const [n, c] of colours) known.set(n, c);
     words.forEach((el, n) => {
       const c = known.get(n), was = el.classList.contains("good") || el.classList.contains("wrong");
       el.classList.toggle("good", c === true);
       el.classList.toggle("wrong", c === false);
+      el.classList.toggle("note", c === true && notes.some(k => all.word[k] === n));
       if (c !== undefined && !was) el.scrollIntoView({ block: "nearest" });
     });
   }
@@ -223,7 +231,8 @@ function liveColours(rate) {
         let at = 0; for (const p of waiting) { x.set(p, at); at += p.length; }
         waiting = [x.slice(PIECE)]; count -= PIECE;
         const { text, still } = await ear.push(x.subarray(0, PIECE)), [said, options] = heard(text, all);
-        if (!stopped) colour(live(all.want, all.word, said, options, still >= QUIET));
+        const quiet = still >= QUIET, now = live(all.want, all.word, said, options, quiet);
+        if (!stopped) colour(now.colours, $("tajweed").checked ? missedBounces(now.steps, options, !quiet) : []);
         await new Promise(r => setTimeout(r));          // let the page draw
       }
     } catch (e) { stopped = true; console.error(e); }
@@ -294,6 +303,7 @@ $("rec").onclick = async () => {
   }
   $("rec").disabled = false;
 };
+$("tajweed").onchange = () => { if (!mic && last) { $("why").hidden = true; draw(); } };
 $("sura").onchange = () => pickSura(+$("sura").value);
 $("from").onchange = () => pickAyat(+$("from").value, +$("to").value);
 $("to").onchange = () => pickAyat(Math.min(+$("from").value, +$("to").value), +$("to").value);

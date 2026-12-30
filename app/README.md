@@ -56,3 +56,9 @@ the sign for iqlab. `fast_test/fonts/fix_tanween.py` adds the rule to our font. 
 While someone recites, `liveColours` in `index.html` gives the model 0.52 s of sound at a time and `live` in `follow.js` colours
 the finished words. Green comes as soon as the whole word was heard. Red waits until the next words show where the reciter is.
 The whole recording is still checked again at the end, and those marks are the ones that count.
+
+## The qalqalah switch (an experiment, off by default)
+
+`build.py` stores where each ayah needs a qalqalah, and `missedBounces` in `follow.js` lists the places where the model didn't write
+its sign for the bounce. The word stays green and gets a dotted line, because this is a note about tajweed and not a mistake.
+Nobody has measured yet whether the model hears a missing bounce, since it learned from correct recitation only.

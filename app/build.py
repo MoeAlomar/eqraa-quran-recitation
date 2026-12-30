@@ -18,6 +18,7 @@ from vowels import pair_vowels  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 FIRST, LAST = 78, 114
+QALQALAH = "\u0687"      # quran-transcript's sign for the bounce
 
 
 def place(text, sounds, count):
@@ -43,6 +44,19 @@ def place(text, sounds, count):
     return out
 
 
+def bounces(sounds):
+    """The judged consonants that need a qalqalah, as places. The phonetizer writes its sign after them."""
+    from compare import CONSONANTS
+    out, count, last = [], 0, ""
+    for c in sounds.replace(" ", ""):
+        if c in CONSONANTS and c != last:
+            count += 1
+        elif c == QALQALAH:
+            out.append(count - 1)
+        last = c
+    return out
+
+
 def main():
     from quran_transcript import Aya, quran_phonetizer
     both = {(e["sura"], e["aya"]): e for e in json.loads((ROOT / "exceptions.json").read_text(encoding="utf-8"))}
@@ -59,6 +73,7 @@ def main():
                 raise ValueError(f"{sura}:{aya}: the vowels don't line up")
             row = {"text": text, "want": want, "word": word, "at": place(text, sounds, len(want)),
                    "vowels": [v for _, v in pairs],
+                   "bounce": bounces(sounds),
                    "forms": [sorted(f) for f in forms_of(text.split(), want, word)]}
             if (sura, aya) in both:
                 e = both[sura, aya]

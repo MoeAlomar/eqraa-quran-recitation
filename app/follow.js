@@ -1,6 +1,7 @@
 // The word rules of word_test/follow.py, in JavaScript. test_follow.js checks that both give the same marks.
 export const CONSONANTS = "ءبتثجحخدذرزسشصضطظعغفقكلمنهوي";
 const VOWELS = "\u064e\u064f\u0650";          // fatha, damma, kasra
+const BOUNCE = "\u0687";                         // the model's sign for a qalqalah
 const ADDED = 3, JUMP = ADDED + 1.5;
 const BEFORE_WORD = "وفبلس";          // may be joined to the front of a word. Other extra sounds go to the word before.
 
@@ -19,6 +20,18 @@ export function pairVowels(sounds) {
     last = sign;
   }
   return pairs;
+}
+
+// For each of those consonants: was a qalqalah heard after it?
+export function hearBounces(sounds) {
+  const out = [];
+  let last = "";
+  for (const sign of sounds) {
+    if (CONSONANTS.includes(sign) && sign !== last) out.push(false);
+    else if (sign === BOUNCE && out.length) out[out.length - 1] = true;
+    last = sign;
+  }
+  return out;
 }
 
 // The best way through the ayah: steps of [place in the ayah or null, what was heard or null], or "back" for a jump.
@@ -184,15 +197,30 @@ export function forgiveStart(marks) {
   return marks;
 }
 
-// Colours for the words while someone is still reciting: a Map of word -> true (right) or false (wrong). A word that isn't
-// finished has none. `quiet`: nothing new was heard for a moment, so the last whole word is finished too.
+// Where a qalqalah was not heard: places in the ayah. This is a note about tajweed, never a mistake.
+// `bounce`: {want: the places that need one, said: whether each heard consonant had one}. A vowel after the letter means that
+// the reciter went on instead of stopping, so none is needed. One good reading of a repeated word is enough.
+// `open`: the last consonant is left out, because its qalqalah may still come.
+export function missedBounces(steps, { bounce, vowels }, open = false) {
+  const need = new Set(bounce.want), good = new Set(), missed = new Set();
+  for (const x of steps) {
+    if (!Array.isArray(x) || !need.has(x[0]) || x[1] === null) continue;
+    const [k, , at] = x;
+    if (bounce.said[at] || vowels.said[at] || (open && at === bounce.said.length - 1)) good.add(k);
+    else missed.add(k);
+  }
+  return [...missed].filter(k => !good.has(k)).sort((a, b) => a - b);
+}
+
+// Colours for the words while someone is still reciting: {colours, steps}. colours: a Map of word -> true (right) or false
+// (wrong). A word that isn't finished has none. `quiet`: nothing new was heard for a moment, so the last whole word is finished too.
 // Right is shown as soon as the whole word was heard. Wrong waits until 3 consonants in a row match and 2 of them are in later
 // words, because only then is it sure where the reciter is. A colour can still change, for example after a correction.
 export function live(want, word, said, options, quiet) {
   const colours = new Map();
-  if (!said) return colours;
+  if (!said) return { colours, steps: [] };
   const { words, steps, start, place } = forgiveStart(check(want, word, said, { ...options, ends: [], open: true }));
-  if (!place) return colours;
+  if (!place) return { colours, steps };
   const tail = [];                                              // the words of the last consonants that match in a row
   for (let k = steps.length - 1; k >= 0 && Array.isArray(steps[k]) && steps[k][0] !== null && steps[k][1] === want[steps[k][0]]; k--)
     tail.push(word[steps[k][0]]);
@@ -203,12 +231,12 @@ export function live(want, word, said, options, quiet) {
     if (words.has(w)) { if (quiet || (tail.length >= 3 && tail.filter(x => x > w).length >= 2)) colours.set(w, false); }
     else if (w < last || quiet || !open) colours.set(w, true);
   }
-  return colours;
+  return { colours, steps };
 }
 
 // Several ayat of one sura as one text. Words are counted through all of them.
 export function join(ayat) {
-  const out = { want: "", word: [], also: {}, vowels: [], ends: [], where: [], words: [], forms: [] };
+  const out = { want: "", word: [], also: {}, vowels: [], ends: [], where: [], words: [], forms: [], bounces: [] };
   ayat.forEach((a, n) => {
     const base = out.words.length, shift = out.want.length;
     if (n) out.ends.push(shift);
@@ -218,6 +246,7 @@ export function join(ayat) {
     out.word.push(...a.word.map(w => w + base));
     out.vowels.push(...a.vowels);
     out.forms.push(...a.forms);
+    out.bounces.push(...a.bounce.map(k => k + shift));
     out.where.push(...a.at.map(at => ({ ayah: n, at })));
     for (const [k, c] of Object.entries(a.also || {})) out.also[+k + shift] = c;
   });
