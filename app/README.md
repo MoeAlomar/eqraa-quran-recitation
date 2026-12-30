@@ -31,6 +31,12 @@ The server only hands out files; recordings never reach it. A first visit downlo
 - `follow.js`: the rules, checked against the Python ones with `cases.json` (made-up sounds). `node --test app/test_follow.js`
 - `build.py` writes `ayat.json`: the text, unchanged, and its consonants and vowels.
 
+## Measure a phone
+
+Open `/phone.html` on the phone and press the button. It loads the model and times it on made-up sound, for 10 seconds and for a
+minute, and shows how long someone would wait after reciting. It uses no microphone and sends nothing. If the phone closes the page
+because memory ran out, the next visit says at which step. `node app/test_phone.cjs` tests the page with a stand-in for the model.
+
 ## Known false marks
 
 Vowels, measured on Muaalem FastConformer: on correct vowels, another one was heard 0 of 704 times in our own clips and 361 of

@@ -33,7 +33,7 @@ $D run -d --name eqraa-app --restart unless-stopped --read-only --tmpfs /config 
   -v "$PWD/models/muaalem-fastconformer-base-v1:/srv/model:ro" caddy:2 >/dev/null
 
 for _ in $(seq 20); do curl -fsS -o /dev/null http://localhost:8080/ 2>/dev/null && break; sleep 1; done
-for p in / ayat.json engine.js recorder.js follow.js model/vocab.json model/LICENSE node_modules/@litertjs/core/dist/index.js; do
+for p in / phone.html ayat.json engine.js recorder.js follow.js model/vocab.json model/LICENSE node_modules/@litertjs/core/dist/index.js; do
   curl -fsS -o /dev/null "http://localhost:8080/${p#/}" || { echo "NOT READY: $p"; exit 1; }
 done
 echo "READY: the app is on port 8080"

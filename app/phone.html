@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Eqraa phone test</title>
+<style>
+body { font:1.0625rem/1.6 system-ui, sans-serif; max-width:34rem; margin:0 auto; padding:1.25rem; background:#f1f4fa; color:#14234f; }
+h1 { font-size:1.5rem; line-height:1.3; margin:0 0 .5rem; }
+button { font:inherit; font-weight:600; width:100%; min-height:3.4rem; border:0; border-radius:.6rem; background:#1c2f66; color:#fff; margin-top:.8rem; }
+button:disabled { opacity:.45; } [hidden] { display:none; }
+#say { font-weight:600; min-height:3.2em; margin:1rem 0 0; }
+table { width:100%; table-layout:fixed; overflow-wrap:anywhere; border-collapse:collapse; margin-top:1rem; background:#fff; }
+td { padding:.6rem .7rem; border-bottom:1px solid #d5dcec; } td:last-child { font-weight:600; text-align:end; }
+.small { font-size:.9rem; }
+</style>
+<script type="importmap">{"imports": {
+  "@litertjs/core": "/node_modules/@litertjs/core/dist/index.js",
+  "@litertjs/wasm-utils": "/node_modules/@litertjs/wasm-utils/dist/index.js"}}</script>
+</head>
+<body>
+<h1>How fast is Eqraa on this phone?</h1>
+<p>It downloads the model (133 MB, the first time only) and runs it on made-up sound. It doesn't use the microphone, and it sends nothing.</p>
+<button id="go">Start the test</button>
+<p id="say" role="status">Use Wi-Fi. It should take a minute or two. Keep the screen on.</p>
+<table hidden><tbody id="rows"></tbody></table>
+<button id="copy" hidden>Copy the results</button>
+<p class="small">This measures speed only. It judges no recitation. Model: <a href="https://huggingface.co/obadx/muaalem-fastconformer-base-v1">muaalem-fastconformer-base-v1</a> by obadx, unchanged, under the <a href="/model/LICENSE">Quran Muaalem License 1.1</a> (<a href="/model/NOTICE">notice</a>). Runtime: LiteRT.js, Apache-2.0.</p>
+<p class="small" lang="ar" dir="rtl">هذا المعلّم القرآني نموذج ذكاء اصطناعي قد يخطئ؛ فهو للإعانة فقط ولا يُعتمد عليه، وليس بديلاً عن معلّمٍ مُتقِنٍ مُجاز؛ لأنّ القرآن لا يُؤخذ إلا بالمشافهة.</p>
+<p class="small" lang="en" dir="ltr">This Quranic Teacher is an artificial-intelligence model that may make mistakes. It is intended for assistance only and must not be relied upon. It is not a replacement for a proficient, authorized teacher, because the Quran is only received through oral transmission (mushafahah).</p>
+<script type="module">
+import { load, listen } from "/engine.js";
+const $ = id => document.getElementById(id), say = t => $("say").textContent = t;
+const seconds = ms => `${(ms / 1000).toFixed(1)} s`, middle = a => [...a].sort((x, y) => x - y)[a.length >> 1];
+const lines = [];
+function row(name, value) {
+  const r = $("rows").insertRow();
+  r.insertCell().textContent = name; r.insertCell().textContent = value;
+  lines.push(`${name}: ${value}`);
+  $("rows").parentElement.hidden = false;
+}
+// The page writes down which step it is in. If the phone closes the page because memory ran out, the next visit says so.
+const step = name => { try { name ? localStorage.setItem("eqraa-phone-test", name) : localStorage.removeItem("eqraa-phone-test"); } catch {} };
+let died = null;
+try { died = localStorage.getItem("eqraa-phone-test"); } catch {}
+if (died) say(`Last time the page stopped while ${died}. The phone may have run out of memory. Tell Claude this line, or try again.`);
+
+// The model does the same work whatever it hears, so noise gives the same times as a voice.
+const noise = s => Float32Array.from({ length: s * 16000 }, () => Math.random() * .2 - .1);
+async function time(s) {
+  await new Promise(r => setTimeout(r, 50));      // let the screen update
+  const start = performance.now();
+  const { frames } = await listen(noise(s));
+  if (!frames) throw new Error("the model gave no answer");
+  return performance.now() - start;
+}
+$("go").onclick = async () => {
+  $("go").disabled = true;
+  $("rows").replaceChildren(); lines.length = 0;
+  let lock;
+  try { lock = await navigator.wakeLock?.request("screen"); } catch {}
+  try {
+    const threads = crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;     // as in the app
+    if (died) row("Before this", `stopped while ${died}`);
+    say("Getting the model ready…"); step("loading the model");
+    const start = performance.now();
+    await load(threads); await listen(new Float32Array(16000));
+    row("Ready after", seconds(performance.now() - start));
+    say("Checking a 10-second recitation, 8 times…"); step("checking a 10-second recitation");
+    const times = [];
+    for (let k = 0; k < 8; k++) times.push(await time(10));
+    row("Wait after a 10-second recitation", seconds(middle(times)));
+    row("The slowest of 8", seconds(Math.max(...times)));
+    say("Checking a one-minute recitation…"); step("checking a one-minute recitation");
+    row("Wait after a one-minute recitation", seconds(await time(60)));
+    // Only Chrome can say how much memory the page uses. It can take up to 20 seconds.
+    say("Measuring memory…"); step("measuring memory");
+    const memory = await Promise.race([performance.measureUserAgentSpecificMemory?.().catch(() => null), new Promise(r => setTimeout(r, 30000))]);
+    row("Memory in use", memory ? `${Math.round(memory.bytes / 1e6)} MB` : "this browser can't say, but the page survived");
+    row("Threads", threads);
+    row("Phone", navigator.userAgent);
+    step(null); died = null;
+    say("Done. Send Claude a screenshot, or copy the results.");
+    $("copy").hidden = false;
+  } catch (e) { say(`It didn't work: ${e.message}`); row("Error", e.message); step(null); $("copy").hidden = false; }
+  lock?.release();
+  $("go").disabled = false; $("go").textContent = "Reload to test again"; $("go").onclick = () => location.reload();
+};
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText(lines.join("\n")); $("copy").textContent = "Copied"; }
+  catch { $("copy").textContent = "Couldn't copy. Take a screenshot instead."; }
+};
+</script>
+</body>
+</html>
