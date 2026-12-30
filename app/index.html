@@ -93,11 +93,11 @@ details p { margin-top:.5rem; } details a { color:inherit; }
   <p id="say" role="status">يجري تحميل النموذج. أول مرة تأخذ وقتًا أطول.</p>
   <div class="options">
     <label><input id="hide" type="checkbox"> أخفِ الآيات وأنا أتلو</label>
-    <label><input id="tajweed" type="checkbox"> نبّهني إلى القلقلة (تجربة)</label>
+    <label><input id="tajweed" type="checkbox"> تحقّق مع التجويد (تجربة)</label>
   </div>
   <p class="notice">هذا المعلّم القرآني نموذج ذكاء اصطناعي قد يخطئ؛ فهو للإعانة فقط ولا يُعتمد عليه، وليس بديلاً عن معلّمٍ مُتقِنٍ مُجاز؛ لأنّ القرآن لا يُؤخذ إلا بالمشافهة.</p>
   <details><summary>عن الأداة</summary>
-    <p>صوتك يبقى في هذه الصفحة ولا يُرسل إلى أي مكان. تتحقق هذه النسخة من الكلمات والحروف والحركات، ولا تتحقق من المدود ولا أحكام التجويد، إلا القلقلة إن اخترتها، وهي تجربة.</p>
+    <p>صوتك يبقى في هذه الصفحة ولا يُرسل إلى أي مكان. تتحقق هذه النسخة من الكلمات والحروف والحركات، ولا تتحقق من المدود ولا أحكام التجويد إلا إن اخترت «تحقّق مع التجويد»، وهي تجربة لا تشمل كل الأحكام.</p>
     <p lang="en" dir="ltr">This Quranic Teacher is an artificial-intelligence model that may make mistakes. It is intended for assistance only and must not be relied upon. It is not a replacement for a proficient, authorized teacher, because the Quran is only received through oral transmission (mushafahah).</p>
     <p lang="en" dir="ltr">Quran text: <a href="https://tanzil.net">Tanzil Project</a>, Uthmani 1.1, CC BY 3.0, unchanged. Model: <a href="https://huggingface.co/obadx/muaalem-fastconformer-base-v1">muaalem-fastconformer-base-v1</a> by obadx, unchanged, under the <a href="/model/LICENSE">Quran Muaalem License 1.1</a> (<a href="/model/NOTICE">notice</a>). Runtime: LiteRT.js, Apache-2.0.</p>
   </details>
@@ -106,7 +106,8 @@ details p { margin-top:.5rem; } details a { color:inherit; }
 <script src="/recorder.js"></script>
 <script type="module">
 import { load, listen, listener, resampler, readWav } from "/engine.js";
-import { check as compare, forgiveStart, hearBounces, join, live, missedBounces, pairVowels } from "./follow.js";
+import { check as compare, forgiveStart, join, live, pairVowels } from "./follow.js";
+import { notes as tajweedNotes, units } from "./tajweed.js";
 const $ = id => document.getElementById(id), say = t => $("say").textContent = t;
 const digits = n => n.toLocaleString("ar-SA-u-nu-arab");
 let suras, mic, colours = null, ready = false, last = null, url = null;     // last: the marks now on the screen
@@ -153,10 +154,23 @@ function reason({ kind, want, heard, k }, all) {
   if (kind === "vowel") return `سمعت ${vowelNames[heard]} بدل ال${vowelNames[want]} على حرف ${all.want[k]}`;
   return heard ? `سمعت ${heard} بدل ${want}` : `لم أسمع حرف ${want}`;
 }
+// What is said about a tajweed note
+const ruleNames = { ikhfa: "إخفاء", iqlab: "إقلاب", ikhfa_meem: "إخفاء شفوي", idgham: "إدغام", idgham_plain: "إدغام بلا غنة" };
+function advice({ rule, why, k }, all) {
+  const letter = all.want[k];
+  if (rule === "qalqalah") return `لم أسمع القلقلة على حرف ${letter}`;
+  if (rule === "sakt") return "لم أسمع السكتة";
+  if (rule === "izhar") return "سمعت النون مخفاة، وهنا إظهار";
+  if (rule === "madd") return `المد الطبيعي بعد حرف ${letter} قصير`;
+  if (rule === "madd_lazim") return `المد بعد حرف ${letter} قصير، وهو مد لازم`;
+  if (rule === "madd_muttasil") return `المد بعد حرف ${letter} قصير، وهو مد متصل`;
+  if (why === "clear") return `سمعت ${rule === "ikhfa_meem" ? "ميمًا" : "نونًا"} واضحة، وهنا ${ruleNames[rule]}`;
+  return why === "short" ? `الغنة على حرف ${letter} قصيرة` : `لم أسمع غنة ال${ruleNames[rule]}`;
+}
 function explain(el, word, found, notes, all) {
   $("text").querySelector(".open")?.classList.remove("open");
   el.classList.add("open");
-  $("why").textContent = `${word.text}: ${[...found.map(m => reason(m, all)), ...notes.map(k => `لم أسمع القلقلة على حرف ${all.want[k]}`)].join("، ")}.`;
+  $("why").textContent = `${word.text}: ${[...found.map(m => reason(m, all)), ...notes.map(m => advice(m, all))].join("، ")}.`;
   $("why").hidden = false;
 }
 function draw() {
@@ -166,7 +180,7 @@ function draw() {
   all.words.forEach((w, n) => {
     if (last?.added.includes(n)) text.append(span("added", "كلمة زائدة"), " ");
     const found = last?.words.get(n), el = drawWord(w, (found || []).filter(m => m.k !== null).map(m => all.where[m.k].at));
-    const notes = tajweed.filter(k => all.word[k] === n);
+    const notes = tajweed.filter(m => m.w === n);
     if (found) el.classList.add("wrong");
     else if (last && n >= last.start && n < last.end) el.classList.add("good");
     if (notes.length) el.classList.add("note");
@@ -188,22 +202,22 @@ function draw() {
   if (last.words.size) parts.push(`كلمات خاطئة أو منسية: ${digits(last.words.size)}`);
   if (last.added.length) parts.push(`كلمات زائدة: ${digits(last.added.length)}`);
   $("result").textContent = (parts.length ? parts.join("، ") : "لم ألحظ خطأ.") + (last.words.size ? ". اضغط على الكلمة الحمراء لترى ما سمعته." : "");
-  const dotted = tajweed.filter(k => !last.words.has(all.word[k])).length;      // a red word shows no dots
-  if (dotted) $("result").textContent += ` تنبيهات القلقلة: ${digits(dotted)}. اضغط على الكلمة التي تحتها نقاط.`;
+  const dotted = tajweed.filter(m => !last.words.has(m.w)).length;      // a red word shows no dots
+  if (dotted) $("result").textContent += ` تنبيهات التجويد: ${digits(dotted)}. اضغط على الكلمة التي تحتها نقاط.`;
   $("result").hidden = false;
 }
 
 const chosen = () => { const { s, from, to } = range(); return join(s.ayat.slice(from, to + 1)); };
 // What was heard, split into consonants and their vowels
-function heard(text, all) {
+function heard({ text, when }, all) {
   const pairs = pairVowels(text);
-  return [pairs.map(p => p[0]).join(""), { ...all, vowels: { want: all.vowels, said: pairs.map(p => p[1]) }, bounce: { want: all.bounces, said: hearBounces(text) } }];
+  return [pairs.map(p => p[0]).join(""), { ...all, vowels: { want: all.vowels, said: pairs.map(p => p[1]) }, sounds: units(text, when) }];
 }
 // audio -> marks for the ayat on the screen
 async function check(audio) {
-  const all = chosen(), [said, options] = heard((await listen(audio)).text, all);
+  const all = chosen(), [said, options] = heard(await listen(audio), all);
   const marks = forgiveStart(compare(all.want, all.word, said, options));
-  return { ...marks, notes: missedBounces(marks.steps, options), said };
+  return { ...marks, notes: tajweedNotes(marks.steps, all.want, all.rules, options.sounds), said };
 }
 
 // Colour the words while the reciter is still speaking. hear(samples) takes the microphone's pieces, stop() ends it.
@@ -219,7 +233,7 @@ function liveColours(rate) {
       const c = known.get(n), was = el.classList.contains("good") || el.classList.contains("wrong");
       el.classList.toggle("good", c === true);
       el.classList.toggle("wrong", c === false);
-      el.classList.toggle("note", c === true && notes.some(k => all.word[k] === n));
+      el.classList.toggle("note", c === true && notes.some(m => m.w === n));
       if (c !== undefined && !was) el.scrollIntoView({ block: "nearest" });
     });
   }
@@ -231,9 +245,9 @@ function liveColours(rate) {
         const x = new Float32Array(count);
         let at = 0; for (const p of waiting) { x.set(p, at); at += p.length; }
         waiting = [x.slice(PIECE)]; count -= PIECE;
-        const { text, still } = await ear.push(x.subarray(0, PIECE)), [said, options] = heard(text, all);
-        const quiet = still >= QUIET, now = live(all.want, all.word, said, options, quiet);
-        if (!stopped) colour(now.colours, $("tajweed").checked ? missedBounces(now.steps, options, !quiet) : []);
+        const now = await ear.push(x.subarray(0, PIECE)), [said, options] = heard(now, all);
+        const quiet = now.still >= QUIET, { colours, steps } = live(all.want, all.word, said, options, quiet);
+        if (!stopped) colour(colours, $("tajweed").checked ? tajweedNotes(steps, all.want, all.rules, options.sounds, !quiet) : []);
         await new Promise(r => setTimeout(r));          // let the page draw
       }
     } catch (e) { stopped = true; console.error(e); }

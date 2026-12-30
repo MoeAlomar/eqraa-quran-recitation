@@ -12,8 +12,10 @@ doesn't match. The new rule is in README.md and was fixed before any real transc
 import argparse
 import json
 import random
+import re
 from collections import Counter, defaultdict, namedtuple
 from functools import lru_cache
+from itertools import product
 from multiprocessing import Pool
 from pathlib import Path
 
@@ -55,12 +57,25 @@ def alone(text):
         return ""
 
 
+@lru_cache(None)
+def plainly(text):
+    """The consonants of one word when a noon hidden inside it is said plainly, or as a meem before ب."""
+    from build import MOSHAF
+    from quran_transcript import quran_phonetizer
+    try:
+        parts = re.split("(\u06ba+|\u06fe+)", quran_phonetizer(text, MOSHAF).phonemes.replace(" ", ""))
+    except Exception:
+        return ()
+    options = [("", "ن", "م") if p[:1] == "\u06fe" else ("", "ن") if p[:1] == "\u06ba" else (p,) for p in parts]
+    return tuple({letters("".join(x)) for x in product(*options)}) if len(parts) > 1 else ()
+
+
 def forms_of(texts, want, word):
     """For every written word of a passage, all the sounds that are correct for it."""
     own = defaultdict(str)
     for c, w in zip(want, word, strict=True):
         own[w] += c
-    return [variants(own[w], t) | variants(alone(t), t) for w, t in enumerate(texts)]
+    return [set().union(*(variants(f, t) for f in (own[w], alone(t), *plainly(t)))) for w, t in enumerate(texts)]
 
 
 def readings(want, word, said, ends=()):

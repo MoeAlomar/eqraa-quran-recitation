@@ -57,8 +57,15 @@ While someone recites, `liveColours` in `index.html` gives the model 0.52 s of s
 the finished words. Green comes as soon as the whole word was heard. Red waits until the next words show where the reciter is.
 The whole recording is still checked again at the end, and those marks are the ones that count.
 
-## The qalqalah switch (an experiment, off by default)
+## Check with tajweed (an experiment, off by default)
 
-`build.py` stores where each ayah needs a qalqalah, and `missedBounces` in `follow.js` lists the places where the model didn't write
-its sign for the bounce. The word stays green and gets a dotted line, because this is a note about tajweed and not a mistake.
-Nobody has measured yet whether the model hears a missing bounce, since it learned from correct recitation only.
+`tajweed.py` lists the rules of every ayah from quran-transcript's sounds, `build.py` stores them, and `tajweed.js` compares them with
+the signs that the model writes. The word stays green and gets a dotted line, because this is a note and not a mistake.
+
+- Noted: qalqalah, ikhfa, iqlab, ikhfa shafawi, a clear noon where idgham is due, izhar, a short ghunnah on ن and م, a natural, muttasil
+  or lazim madd that is too short, and the sakt of 83:14.
+- Not noted: munfasil madd, the madd before a stop, and leen, because more than one length is correct; a madd that is too long; the
+  length of the ghunnah on ي and و; heavy and light letters; and rules between two ayat.
+- No joining rule is noted where the reciter was silent for 0.6 seconds between the two words.
+- Our saved correct clips have no iqlab, ikhfa shafawi, lazim madd or sakt, so those are untested. The clips helped to choose the rules, so their
+  counts don't prove them. A tajweed teacher has not checked any of this.

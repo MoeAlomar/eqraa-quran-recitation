@@ -1,7 +1,7 @@
 // node --test browser_check/test_engine.js      (needs npm install, not the model)
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dropEos, readWav, resampler, still, symbolsInOrder, transcript } from "./engine.js";
+import { dropEos, readWav, resampler, still, symbolsInOrder, transcript, when } from "./engine.js";
 
 test("the extra [EOS] symbol is counted as blank", () => {
   const p = dropEos([1, 2, 3, 4].map(Math.log)).map(Math.exp);
@@ -10,6 +10,7 @@ test("the extra [EOS] symbol is counted as blank", () => {
 test("transcript merges repeats, and a blank between two keeps both", () => {
   const rows = [0, 1, 1, 0, 1, 2, 2, 0].map(k => [0, 1, 2].map(i => +(i === k)));
   assert.equal(transcript(rows, ["", "a", "b"]), "aab");
+  assert.deepEqual(when(rows, ["", "a", "b"]), [[1, 2], [4, 4], [5, 6]]);
 });
 test("symbols leave out [EOS]", () => {
   assert.deepEqual(symbolsInOrder({ phonemes: { "[EOS]": 1, b: 3, "[PAD]": 0, a: 2 } }), ["", "a", "b"]);

@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { check, live, consonants, hearBounces, missedBounces, join, judge, pairVowels } from "./follow.js";
+import { check, live, consonants, join, judge, pairVowels } from "./follow.js";
 const read = name => JSON.parse(readFileSync(new URL(name, import.meta.url)));
 const word = [0, 0, 0, 1, 1, 1, 1, 2, 2], want = "بتثجحخدرز";      // made-up sounds, not Quran text
 
@@ -89,26 +89,4 @@ test("colours while reciting: a wrong word waits for the next words, or for a pa
   assert.deepEqual(now("بتثجفخدر"), [[0, true], [1, false]]);
   assert.deepEqual(now("بتثدرز"), [[0, true], [1, false], [2, true]]);                       // forgotten
   assert.deepEqual(now("بتثجفخدربتثجحخ"), [[0, true], [1, true]].concat(now("بتثجفخدربتثجحخ").slice(2)));   // corrected
-});
-test("a qalqalah that wasn't heard is a note, unless the reciter went on or repeated it", () => {
-  const Q = "\u0687", w = [0, 0, 0, 1, 1, 1], forms = [["بتث"], ["جحد"]];
-  const notes = (sounds, open) => {
-    const pairs = pairVowels(sounds), vowels = { want: Array(6).fill(""), said: pairs.map(p => p[1]) }, bounce = { want: [5], said: hearBounces(sounds) };
-    const m = check("بتثجحد", w, pairs.map(p => p[0]).join(""), { forms, vowels });
-    assert.equal(m.words.size, sounds.includes("ط") ? 1 : 0);
-    return missedBounces(m.steps, { vowels, bounce }, open);
-  };
-  assert.deepEqual(hearBounces("بَد" + Q + "ددَ"), [false, true, false]);
-  assert.deepEqual(notes("بتثجحد" + Q), []);
-  assert.deepEqual(notes("بتثجحد"), [5]);
-  assert.deepEqual(notes("بتثجحدد"), [5]);
-  assert.deepEqual(notes("بتثجحد", true), []);
-  assert.deepEqual(notes("بتثجحدُ"), []);
-  assert.deepEqual(notes("بتثجحط"), [5]);
-  assert.deepEqual(notes("بتثجحدبتثجحد" + Q), []);
-});
-test("the places of qalqalah hold only its five letters", () => {
-  const ayat = read("ayat.json").flatMap(s => s.ayat);
-  assert.ok(ayat.every(a => a.bounce.every(k => "قطبجد".includes(a.want[k]))));
-  assert.ok(ayat.some(a => a.bounce.length));
 });
