@@ -118,7 +118,7 @@ The similar words in the test are simulated: the audio is real, and the checker 
 always a word of the Quran, which flatters the rule a little. The rules of `follow.py` stay as they are for the 16 new clips, and
 both versions are scored on them.
 
-**Result** (3e8f2aa, Muaalem FastConformer, rule unchanged after it). "Any mark" counts a marked letter too.
+**Result** (6a477bd, Muaalem FastConformer, rule unchanged after it). "Any mark" counts a marked letter too.
 
 | | Similar words, whole word marked | Similar words, any mark | Correct words, whole word marked | Correct words, any mark |
 |---|---|---|---|---|
@@ -148,13 +148,13 @@ whole word wrong. `verse.py` replaces the idea of `similar.py`, which used the w
 In QuranMB a word counts as said wrong if the experts marked another consonant or vowel, a missing one, or an added one in it. Words
 where only the length or the doubling differs are left out, because the rule doesn't judge them.
 
-**Result** (Muaalem FastConformer). The rule is from 8d55438. 09b8f86 also accepts a hidden noon inside a word when it is said
+**Result** (Muaalem FastConformer). The rule is from 1adea48. 346cc2c also accepts a hidden noon inside a word when it is said
 plainly, and the counts are from after that. Before it they were 1,076 of 1,442 and 656 of 3,839. "Before" is a whole word marked by the rule of `follow.py`.
 
 | | Before | After |
 |---|---|---|
 | QuranMB, words said wrong: marked | 90 of 1,442 | 1,073 of 1,442 (74.4%) |
-| of them only a letter / only a vowel / both (at 8d55438) | 50 of 975 / 3 of 281 / 37 of 186 | 753 / 199 / 124 |
+| of them only a letter / only a vowel / both (at 1adea48) | 50 of 975 / 3 of 281 / 37 of 186 | 753 / 199 / 124 |
 | QuranMB, words said right: marked | 43 of 3,839 | 634 of 3,839 (16.5%) |
 | Moe, normal and fast, words said right: marked | 0 of 274 | 17 of 274 |
 | al-Qahtani, words said right: marked | 0 of 123 | 1 of 123 |
