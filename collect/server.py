@@ -164,13 +164,13 @@ async def upload(request: Request):
         if code in codes("deleted.txt"):
             raise HTTPException(410, "This recording was deleted.")
         # One set from each device. The same recording may come again, when a phone didn't get our answer the first time.
-        if code not in codes("received.txt") and device in codes("devices.txt"):
+        if code not in codes("received.txt") and device in {line.split(":")[0] for line in codes("devices.txt")}:
             raise HTTPException(409, "We already have recordings from this device.")
         os.replace(temp, folder() / f"{code}.zip")
         if code not in codes("received.txt"):          # not when a phone sends the same file twice
             count(ayat)
         add_code("received.txt", code)
-        add_code("devices.txt", device)
+        add_code("devices.txt", f"{device}:{code}")
         return {"received": True}
     finally:
         Path(temp).unlink(missing_ok=True)
@@ -182,6 +182,10 @@ def delete(code: str, request: Request):
     if not CODE.fullmatch(code) or code not in codes("received.txt"):
         raise HTTPException(404, "We have no recording with this code.")
     (folder() / f"{code}.zip").unlink(missing_ok=True)
+    left = [line for line in codes("devices.txt") if not line.endswith(f":{code}")]     # we forget the device too, so it may send again
+    temp = DATA / ".devices"
+    temp.write_text("".join(f"{line}\n" for line in left))
+    os.replace(temp, DATA / "devices.txt")
     add_code("deleted.txt", code)          # fetch.py then deletes the owner's copy too
 
 

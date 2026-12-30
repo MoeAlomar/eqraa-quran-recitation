@@ -208,6 +208,12 @@ if (server) {
     await page.waitForFunction(a => $("removed").textContent === t(a), answer);
   }
   await shot("8-delete-ar");
+  await page.evaluate(() => { remember({ sent: "AAAAAAAA" }); once(); });
+  assert.equal(await page.isVisible("#consent"), false);
+  await page.fill("#removeCode", all.consent.code);
+  await page.evaluate(code => remember({ sent: code }), all.consent.code);
+  await page.click("#removeGo");
+  await page.waitForFunction(() => !$("consent").hidden);   // whoever deletes may take part again
 }
 
 // The page may talk only to its own server, even on purpose.

@@ -3899,7 +3899,7 @@ function mayStart() {              // no recording without the tick
 function remember(change) {
   let me = {};
   try { me = JSON.parse(localStorage.getItem("eqraa")) || {}; } catch {}
-  if (!/^[A-HJ-NP-Z2-9]{8}$/.test(me.device) || !["train", "test"].includes(me.group)) me = {device: newCode(), group: newGroup(), sent: false};
+  if (!/^[A-HJ-NP-Z2-9]{8}$/.test(me.device) || !["train", "test"].includes(me.group)) me = {device: newCode(), group: newGroup(), sent: ""};
   Object.assign(me, change);
   try { localStorage.setItem("eqraa", JSON.stringify(me)); } catch {}
   return me;
@@ -4060,7 +4060,7 @@ $("share").onclick = async () => {
       sent = r.ok ? "sent" : r.status === 429 || r.status === 507 ? "send_later" : r.status === 409 ? "send_twice" : r.status < 500 ? "send_refused" : "send_failed";
     } catch { sent = "send_failed"; }
     saved = sent === "sent";
-    if (saved) remember({sent: true});
+    if (saved) remember({sent: consent.code});
   } else {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(f); a.download = f.name; a.click();
@@ -4077,6 +4077,7 @@ $("remove").onsubmit = async e => {
   $("removeGo").disabled = true;
   try {
     const r = await fetch(`recordings/${code}`, {method: "DELETE"});
+    if (r.ok && remember({}).sent === code) { remember({sent: ""}); once(); }       // our copy is gone, so they may take part again
     $("removed").textContent = t(r.ok ? "deleted" : r.status === 404 ? "delete_unknown" : "delete_failed");
   } catch { $("removed").textContent = t("delete_failed"); }
   $("removeGo").disabled = false;

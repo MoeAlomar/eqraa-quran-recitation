@@ -103,6 +103,8 @@ class Receiver(unittest.TestCase):
         self.assertEqual(self.web.delete("/recordings/ABCDEFGH").status_code, 204)
         self.assertEqual(self.stored(), [])
         self.assertEqual(self.send(self.zip()), 410)          # it can't come back by accident
+        self.assertNotIn("DDDDDDDD", (Path(self.dir.name) / "devices.txt").read_text())
+        self.assertEqual(self.send(self.zip(code="BBBBBBBB")), 201)       # the device may send a new recording
 
     def test_nothing_can_be_listed_or_downloaded(self):
         self.send(self.zip())
