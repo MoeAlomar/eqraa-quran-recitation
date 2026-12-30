@@ -103,7 +103,7 @@ export function listener() {
     out.slice(0, CACHES).forEach(t => t.delete());
     next = s ? s + NEW : FIRST - OVERLAP;
   }
-  const result = () => ({ scores: Float32Array.from(rows.flat()), frames: rows.length, text: transcript(rows), still: still(rows) });
+  const result = () => ({ scores: Float32Array.from(rows.flat()), frames: rows.length, text: transcript(rows), when: when(rows), still: still(rows) });
   return {
     async push(audio) {
       const all = new Float32Array(waiting.length + audio.length);
@@ -171,6 +171,16 @@ export function resampler(rate, to = 16000) {
       out.push(s);
     }
   };
+}
+
+// For every sign of the transcript: the first and the last row where it was heard.
+export function when(rows, names = symbols) {
+  const best = rows.map(top), out = [];
+  best.forEach((k, t) => {
+    if (k && k !== best[t - 1]) for (const _ of names[k]) out.push([t, t]);
+    else if (k) for (let i = 1; i <= [...names[k]].length; i++) out.at(-i)[1] = t;
+  });
+  return out;
 }
 
 export function transcript(rows, names = symbols) {

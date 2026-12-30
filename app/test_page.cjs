@@ -2,7 +2,7 @@
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path");
 const ROOT = path.join(__dirname, ".."), app = f => fs.readFileSync(path.join(__dirname, f));
-const files = { "/": app("index.html"), "/follow.js": app("follow.js"), "/ayat.json": app("ayat.json"),
+const files = { "/": app("index.html"), "/follow.js": app("follow.js"), "/tajweed.js": app("tajweed.js"), "/ayat.json": app("ayat.json"),
   "/recorder.js": fs.readFileSync(path.join(ROOT, "swap_test/recorder.js")),
   "/engine.js": "export async function load() {} export async function listen() { return { text: window.heard ?? '', frames: 1 }; } export const readWav = x => x;" +
     "export const resampler = () => x => x; export const listener = () => ({ async push() { return { text: window.heard ?? '', still: window.still ?? 0 }; }, close() { window.earClosed = true; } });" };
@@ -68,7 +68,7 @@ const type = p => p.endsWith(".js") ? "text/javascript" : p.endsWith(".json") ? 
   assert.equal(await page.$$eval("#text .good", x => x.length), total - 1);
   // Tajweed: only with the switch on, and never red.
   const QALQALAH = "\u0687", ikhlas = JSON.parse(app("ayat.json")).find(x => x.number === 112).ayat[0];
-  const flat = [...ikhlas.want].map((c, k) => c + ikhlas.vowels[k]).join("");
+  const flat = [...ikhlas.want].map((c, k) => c + ikhlas.vowels[k] + (ikhlas.rules.some(r => r[0] === "madd" && r[1] === k) ? "\u0627\u0627" : "")).join("");
   for (const [heard, on, notes] of [[flat, false, 0], [flat, true, 1], [flat + QALQALAH, true, 0]]) {
     await page.setChecked("#tajweed", on);
     await page.evaluate(async h => { eqraa.pick(112, 1); window.heard = h; eqraa.show(await eqraa.check()); }, heard);

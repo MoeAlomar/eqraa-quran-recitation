@@ -36,7 +36,7 @@
 			root * /srv
 			file_server
 		}
-		@page path / /index.html /phone.html /follow.js /ayat.json
+		@page path / /index.html /phone.html /follow.js /tajweed.js /ayat.json
 		handle @page {
 			root * /srv/app
 			file_server

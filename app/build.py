@@ -14,11 +14,11 @@ sys.path[:0] = [str(ROOT / d) for d in ("word_test", "quranmb", "fast_test", "sw
 from build import MOSHAF  # noqa: E402
 from follow import written  # noqa: E402
 from similar import forms_of  # noqa: E402
+from tajweed import rules  # noqa: E402
 from vowels import pair_vowels  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 FIRST, LAST = 78, 114
-QALQALAH = "\u0687"      # quran-transcript's sign for the bounce
 
 
 def place(text, sounds, count):
@@ -44,19 +44,6 @@ def place(text, sounds, count):
     return out
 
 
-def bounces(sounds):
-    """The judged consonants that need a qalqalah, as places. The phonetizer writes its sign after them."""
-    from compare import CONSONANTS
-    out, count, last = [], 0, ""
-    for c in sounds.replace(" ", ""):
-        if c in CONSONANTS and c != last:
-            count += 1
-        elif c == QALQALAH:
-            out.append(count - 1)
-        last = c
-    return out
-
-
 def main():
     from quran_transcript import Aya, quran_phonetizer
     both = {(e["sura"], e["aya"]): e for e in json.loads((ROOT / "exceptions.json").read_text(encoding="utf-8"))}
@@ -73,13 +60,13 @@ def main():
                 raise ValueError(f"{sura}:{aya}: the vowels don't line up")
             row = {"text": text, "want": want, "word": word, "at": place(text, sounds, len(want)),
                    "vowels": [v for _, v in pairs],
-                   "bounce": bounces(sounds),
                    "forms": [sorted(f) for f in forms_of(text.split(), want, word)]}
             if (sura, aya) in both:
                 e = both[sura, aya]
                 if want.count(e["sound"]) != 1:
                     raise ValueError(f"{sura}:{aya}: which {e['sound']}?")
                 row["also"] = {str(want.index(e["sound"])): e["also_correct"]}
+            row["rules"] = rules(text, sounds, word, row["at"])
             ayat.append(row)
         suras.append({"number": sura, "name": first.sura_name, "ayat": ayat})
     data = json.dumps(suras, ensure_ascii=False, separators=(",", ":"))
@@ -121,5 +108,50 @@ def cases():
     print(len(out), "cases,", sum(len(c["marks"]) for c in out), "marked words")
 
 
+def tajweed_cases():
+    """tajweed_cases.json: the sounds of every ayah with all rules, and up to 12 places per rule where one was left out."""
+    from quran_transcript import Aya, quran_phonetizer
+    from tajweed import CONSONANTS, LONG
+    full, plain, count = {}, [], {}
+    for s in json.loads((HERE / "ayat.json").read_text(encoding="utf-8")):
+        for n, a in enumerate(s["ayat"], 1):
+            key = f"{s['number']}:{n}"
+            full[key] = sounds = quran_phonetizer(Aya(s["number"], n).get().uthmani, MOSHAF).phonemes.replace(" ", "")
+            starts = [i for i, c in enumerate(sounds) if c in CONSONANTS and (not i or sounds[i - 1] != c)] + [len(sounds)]
+            for name, k, w in a["rules"]:
+                if count.get(name, 0) == 12:
+                    continue
+                count[name] = count.get(name, 0) + 1
+                i, j = starts[k], starts[k + 1]
+                head, own, rest = sounds[:i], sounds[i:j], sounds[j:]
+                if name in ("qalqalah", "sakt"):
+                    own = own[:-1] if name == "qalqalah" else own.replace("\u06dc", "")
+                elif name in ("ikhfa", "iqlab", "ikhfa_meem"):
+                    head = head.rstrip("\u06ba\u06fe") + ("م" if name == "ikhfa_meem" else "ن")
+                elif name.startswith("idgham"):
+                    if own[0] == "ن":
+                        own = own.lstrip("ن").join(["نن", ""])
+                    else:
+                        head += "ن"
+                elif name == "ghunnah":
+                    own = own[0] * 2 + own.lstrip(own[0])
+                elif name == "izhar":
+                    head = head.rstrip("ن") + "\u06ba\u06ba\u06ba"
+                elif name == "madd":
+                    own = "".join(c for c in own if c not in LONG)
+                else:
+                    longs = [c for c in own if c in LONG]
+                    own = own.replace("".join(longs), longs[0] * 2)
+                plain.append([key, name, w, head + own + rest])
+    data = json.dumps({"full": full, "plain": plain}, ensure_ascii=False, separators=(",", ":"))
+    (HERE / "tajweed_cases.json").write_text(data + "\n", encoding="utf-8")
+    print(count)
+
+
 if __name__ == "__main__":
-    cases() if "--cases" in sys.argv else main()
+    if "--cases" in sys.argv:
+        cases()
+    if "--tajweed-cases" in sys.argv:
+        tajweed_cases()
+    if len(sys.argv) == 1:
+        main()
