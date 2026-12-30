@@ -7,7 +7,7 @@ phone --https--> Caddy --> server.py --checks the zip--> private folder --SSH-->
 ```
 
 - **Caddy** gets the https certificate and renews it. Phones allow the microphone only on https.
-- **`server.py`** accepts only what our page makes: the right clip names, WAV format and lengths, and a tick on the current policy. It has no address for listing or downloading recordings.
+- **`server.py`** accepts only what our page makes: the right clip names, at most 30 clips, WAV format and lengths, and a tick on the current policy. It has no address for listing or downloading recordings. `/counts` shows only how many recordings each ayah has.
 - **`fetch.py`** copies the recordings to the PC over SSH, and applies deletions there too.
 
 ## Put it online

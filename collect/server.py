@@ -11,11 +11,11 @@ import struct
 import tempfile
 import time
 import zipfile
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 FAST = Path(os.environ.get("PAGE_FOLDER", Path(__file__).resolve().parent.parent / "fast_test"))
 DATA = Path(os.environ.get("DATA_FOLDER", "data"))
@@ -25,11 +25,14 @@ KEEP_FREE = 2_000_000_000        # the server itself needs some room
 PER_HOUR = {"upload": int(os.environ.get("UPLOADS_PER_HOUR", 30)), "delete": 20}   # for one internet address. Phones often share one, so not too low.
 SECONDS = (0.3, 60)              # shortest and longest clip
 CODE = re.compile(r"[A-HJ-NP-Z2-9]{8}")
-FIELDS = {"code", "person", "name", "set", "date", "consent_text_version", "language", "agreed", "microphone", "microphone_other",
+FIELDS = {"code", "person", "device", "name", "group", "date", "consent_text_version", "language", "agreed", "microphone", "microphone_other",
           "microphone_settings", "sex", "age", "tajweed", "riwayah"}
 
 TEXT = json.loads((FAST / "volunteer_text.json").read_text(encoding="utf-8"))
 PLAN = json.loads((FAST / "volunteer_ayat.json").read_text(encoding="utf-8"))
+TRAIN = {f"{sura:03}{aya:03}" for sura, aya in PLAN["train"]}
+MOST = 30                                                        # ayat from one person, the same as on the page
+AYAT = {"train": TRAIN, "test": TRAIN | set(PLAN["test"])}       # what each kind of voice may read
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 seen = defaultdict(deque)        # times of recent requests. Only in memory: internet addresses are never saved.
 
@@ -59,11 +62,11 @@ def check_clip(data, name):
 def check_consent(c):
     if not isinstance(c, dict) or not set(c) <= FIELDS or not CODE.fullmatch(str(c.get("code"))):
         raise ValueError("consent.json is not from the page")
-    if c.get("consent_text_version") != TEXT["version"] or str(c.get("set")) not in PLAN["sets"]:
+    if c.get("consent_text_version") != TEXT["version"] or c.get("group") not in list(AYAT):
         raise ValueError("The page is out of date. Open the link again.")
     if not isinstance(c.get("microphone_other", ""), str) or len(c.get("microphone_other", "")) > 60:
         raise ValueError("The microphone's name is too long")
-    if not CODE.fullmatch(str(c.get("person"))) or not isinstance(c.get("name"), str) or not 1 <= len(c["name"].strip()) <= 40:
+    if not CODE.fullmatch(str(c.get("person"))) or not CODE.fullmatch(str(c.get("device"))) or not isinstance(c.get("name"), str) or not 1 <= len(c["name"].strip()) <= 40:
         raise ValueError("The name or nickname is missing or too long")
     for question in ("age", "tajweed"):       # optional, but only the page's own answers
         if question in c and c[question] not in list(TEXT[question]["choices"]):
@@ -72,11 +75,11 @@ def check_consent(c):
         raise ValueError("Only Hafs is recorded for now")
     if c.get("agreed") is not True:
         raise ValueError("Nobody agreed to the policy")
-    return c["code"]
+    return c["code"], c["person"]
 
 
 def check(path):
-    """Look inside the zip without unpacking it to disk. Returns the person's code."""
+    """Look inside the zip without unpacking it to disk. Returns the recording's code, the person's code and the ayat to count."""
     try:
         with zipfile.ZipFile(path) as z:
             files = z.infolist()
@@ -87,13 +90,13 @@ def check(path):
             if len(names) < 2 or len(names) != len(set(names)) or names[0] != "consent.json" or files[0].file_size > 10_000:
                 raise ValueError("The zip is not from the page")
             consent = json.loads(z.read("consent.json"))
-            code = check_consent(consent)
-            allowed = {f"{i}_{speed}.wav" for i in PLAN["shared"] + PLAN["sets"][str(consent["set"])] for speed in ("normal", "fast")}
-            if not set(names[1:]) <= allowed:
+            code, person = check_consent(consent)
+            clips = [re.fullmatch(r"(\w{3,6})_(normal|fast)\.wav", name) for name in names[1:]]
+            if len(clips) > MOST or not all(m and m[1] in AYAT[consent["group"]] for m in clips):
                 raise ValueError("The zip holds a file we didn't ask for")
             for name in names[1:]:
                 check_clip(z.read(name), name)
-            return code
+            return code, person, {m[1] for m in clips} if consent["group"] == "train" else set()
     except (zipfile.BadZipFile, UnicodeDecodeError, RecursionError, NotImplementedError, RuntimeError, EOFError) as e:
         raise ValueError("The zip can't be read") from e
 
@@ -112,6 +115,25 @@ def add_code(name, code):
     if code not in codes(name):
         with (DATA / name).open("a") as f:
             f.write(code + "\n")
+
+
+def counts():
+    path = DATA / "counts.json"
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def count(ayat):
+    """How many training voices recorded each ayah. Only numbers, so the page can choose the ayat that have the fewest."""
+    now = Counter(counts())
+    now.update(ayat)
+    temp = DATA / ".counts"
+    temp.write_text(json.dumps(now))
+    os.replace(temp, DATA / "counts.json")
+
+
+@app.get("/counts")
+def show_counts():
+    return Response(json.dumps(counts()), media_type="application/json", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/")
@@ -136,13 +158,19 @@ async def upload(request: Request):
             f.flush()
             os.fsync(f.fileno())
         try:
-            code = check(temp)
+            code, person, ayat = check(temp)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         if code in codes("deleted.txt"):
             raise HTTPException(410, "This recording was deleted.")
-        os.replace(temp, folder() / f"{code}.zip")     # the same person may add clips and send again
+        # One person sends once. The same recording may come again, when a phone didn't get our answer the first time.
+        if code not in codes("received.txt") and person in codes("people.txt"):
+            raise HTTPException(409, "We already have recordings from this person.")
+        os.replace(temp, folder() / f"{code}.zip")
+        if code not in codes("received.txt"):          # not when a phone sends the same file twice
+            count(ayat)
         add_code("received.txt", code)
+        add_code("people.txt", person)
         return {"received": True}
     finally:
         Path(temp).unlink(missing_ok=True)

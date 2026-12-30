@@ -113,10 +113,9 @@ def write_page(folder, name="record.html", **page):
 
 
 def write_volunteer_page(items):
-    """One page for everyone. It holds all the sets and shows each person one of them."""
+    """One page for everyone. It holds all the ayat and draws from them."""
     plan = read(FAST / "volunteer_ayat.json")
-    html = fill(FAST / "volunteers.html", text=read(FAST / "volunteer_text.json"), sets=plan["sets"],
-                shared=plan["shared"], test_sets=plan["test_sets"], ayat={i["id"]: i["text"] for i in items})
+    html = fill(FAST / "volunteers.html", text=read(FAST / "volunteer_text.json"), test=plan["test"], ayat={i["id"]: i["text"] for i in items})
     # The fonts go inside the page, so it asks the network for nothing and every phone shows the same letters.
     for font in sorted((FAST / "fonts").glob("*.woff2")):
         name = f"/*FONT {font.stem}*/"
@@ -124,7 +123,7 @@ def write_volunteer_page(items):
             raise ValueError(f"{font.name} is not used")
         html = html.replace(name, "data:font/woff2;base64," + base64.b64encode(font.read_bytes()).decode())
     (FAST / "record_others.html").write_text(html, encoding="utf-8")
-    print(f"volunteers: {len(items)} ayat in {len(plan['sets'])} sets")
+    print(f"volunteers: {len(plan['train'])} ayat to draw from, {len(plan['test'])} test ayat")
 
 
 if __name__ == "__main__":
@@ -136,6 +135,5 @@ if __name__ == "__main__":
     write_page(FAST, zip="fast_test_recordings.zip", clips=list(fast_clips(fast)))
     write_page(SLIP, zip="slip_test_recordings.zip", clips=list(slip_clips(fast, "slips.json")))
     write_page(SLIP, "record_2.html", zip="slip_test_2_recordings.zip", clips=list(slip_clips(fast, "slips_2.json")))
-    new = [ayah(p) for p in read(FAST / "volunteer_ayat.json")["ayat"]]
-    write(FAST / "volunteer_items.json", new)
-    write_volunteer_page(fast + new)
+    test = read(FAST / "volunteer_ayat.json")["test"]
+    write_volunteer_page([i for i in fast if i["id"] in test] + read(FAST / "volunteer_items.json"))   # from pick_ayat.py

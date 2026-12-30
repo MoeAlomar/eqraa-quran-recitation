@@ -43,9 +43,10 @@ header .name { font:600 1.4rem Title; }
 /* 1. consent */
 #consent { display:grid; gap:1.9rem; padding-block:1.6rem 1rem; }
 #consent .open { display:grid; gap:.8rem; }
-#points { margin:.7rem 0 0; padding:0; list-style:none; display:grid; gap:.75rem; }
-#points li { padding-inline-start:1.9rem; position:relative; }
-#points svg { position:absolute; inset-inline-start:0; top:.4rem; width:1.05rem; height:1.05rem; fill:none; stroke:var(--indigo); stroke-width:9; }
+#points, #tips { margin:.7rem 0 0; padding:0; list-style:none; display:grid; gap:.75rem; }
+#points li, #tips li { padding-inline-start:1.9rem; position:relative; }
+#points svg, #tips svg { position:absolute; inset-inline-start:0; top:.4rem; width:1.05rem; height:1.05rem; fill:none; stroke:var(--indigo); stroke-width:9; }
+#tips svg { stroke:var(--gold); }
 fieldset { border:0; margin:0; padding:0; min-width:0; }
 legend { padding:0 0 .6rem; }
 .choices { display:flex; flex-wrap:wrap; gap:.55rem; }
@@ -66,6 +67,8 @@ legend { padding:0 0 .6rem; }
 #beads .full svg { fill:var(--gold); }
 #ayah { flex:1; display:grid; place-content:center; text-align:center; padding:1rem 0; }
 #text { font:clamp(1.9rem, 8.6vw, 2.75rem)/2.25 Quran, serif; color:var(--gold); text-wrap:balance; }
+#text.long { font-size:clamp(1.5rem, 6.6vw, 2.2rem); line-height:2.1; }
+#enough { text-align:center; font-weight:600; }
 #speed { font-size:1.25rem; font-weight:600; text-align:center; }
 #place { text-align:center; }
 #controls { display:grid; justify-items:center; gap:.5rem; }
@@ -83,7 +86,7 @@ legend { padding:0 0 .6rem; }
 footer { display:flex; justify-content:space-between; gap:1rem; align-items:center; margin-top:.6rem; }
 
 /* 3. sending */
-#send { flex:1; display:grid; align-content:center; gap:1.5rem; }
+#send, #before, #already { flex:1; display:grid; align-content:center; gap:1.5rem; }
 #code { font:600 2.6rem/1.2 Body; letter-spacing:.12em; color:var(--gold); direction:ltr; text-align:start; }
 html[dir=rtl] #code { text-align:end; }
 #remove { display:grid; justify-items:start; } #removeBox { display:grid; gap:.6rem; width:100%; }
@@ -98,6 +101,11 @@ html[dir=rtl] #code { text-align:end; }
 <main>
   <header><span class="name">إقرأ</span><button id="language" class="link"></button></header>
   <p id="draft" lang="en" dir="ltr" hidden>Draft: the Arabic text has not been checked yet. Don't share this page.</p>
+
+  <section id="already" hidden>
+    <div><h1 data-t="done_sent"></h1><p data-t="already"></p></div>
+    <button id="someone" class="link" data-t="another"></button>
+  </section>
 
   <form id="consent">
     <div class="open"><h1 data-t="title"></h1><p data-t="intro"></p></div>
@@ -128,6 +136,12 @@ html[dir=rtl] #code { text-align:end; }
     </div>
   </form>
 
+  <section id="before" hidden>
+    <h1 id="tipsTitle" data-t="tips_title" tabindex="-1"></h1>
+    <ul id="tips"></ul>
+    <button id="begin" class="main" data-t="begin"></button>
+  </section>
+
   <section id="recite" hidden>
     <ol id="beads" aria-hidden="true"></ol>
     <p id="place" class="small"></p>
@@ -138,6 +152,7 @@ html[dir=rtl] #code { text-align:end; }
       <p id="say" role="status"></p>
       <div id="after" hidden>
         <div class="pair"><button id="listen" data-t="listen"></button><button id="again" data-t="again"></button></div>
+        <p id="enough" data-t="enough"></p>
         <button id="next" class="main" data-t="next"></button>
       </div>
     </div>
@@ -148,7 +163,7 @@ html[dir=rtl] #code { text-align:end; }
     <div><h1 id="thanks" tabindex="-1"></h1><p id="ready"></p></div>
     <div><p data-t="code"></p><p id="code"></p></div>
     <div><button id="share" class="main"></button><p id="saved" role="status"></p></div>
-    <button id="another" class="main" data-t="another" hidden></button>
+    <button id="another" class="link" data-t="another" hidden></button>
     <button id="more" class="link" data-t="more"></button>
   </section>
 
@@ -161,6 +176,11 @@ const PAGE = /*PAGE*/{};
 const T = PAGE.text, $ = id => document.getElementById(id);
 const takes = new Map();            // clip name -> WAV bytes
 const ONLINE = location.protocol.startsWith("http");   // opened from the server, or as a file on this device
+const GOAL = 8, MOST = 30;          // the counter runs to 8, and one person can give 30 ayat, so no voice outweighs the others
+const BOOST = {"ظ": 2, "ض": 1.5, "غ": 1.5};      // ayat with these rare letters come up this many times as often
+const boost = id => Math.max(1, ...Object.keys(BOOST).filter(c => PAGE.ayat[id].includes(c)).map(c => BOOST[c]));
+const BYTES = 24_000_000;           // one upload must stay under the server's 30 million bytes
+let counts = {};                    // recordings of each ayah so far
 let lang = "ar", sent = "", consent = null, clips = [], at = 0, live = null, busy = false, saved = true, said = null, file = null;
 
 // The end-of-verse rosette: a circle with eight petals.
@@ -203,7 +223,7 @@ function setLanguage(l) {
     $(id).querySelectorAll("span").forEach(s => s.textContent = T[id].choices[s.dataset.choice][lang]);
   }
   $("questions").textContent = T.contact ? t("questions", {c: T.contact}) : "";
-  $("points").replaceChildren(...T.points.map(p => {
+  for (const id of ["points", "tips"]) $(id).replaceChildren(...T[id].map(p => {
     const li = document.createElement("li");
     li.append(rosette(), p[lang]);
     return li;
@@ -220,57 +240,73 @@ function mayStart() {              // no recording without the tick
   $("warsh").textContent = warsh ? t("warsh") : "";
   $("missing").textContent = ok || warsh ? "" : t("missing");
 }
-// This device remembers who recited and which sets were sent, so the next visit gives other ayat.
+// This device remembers that someone has sent, and whether it is for training or for testing.
 function remember(change) {
   let me = {};
   try { me = JSON.parse(localStorage.getItem("eqraa")) || {}; } catch {}
-  if (!/^[A-HJ-NP-Z2-9]{8}$/.test(me.person) || !Array.isArray(me.done)) me = {person: newCode(), done: []};
-  Object.assign(me, change?.(me));
+  if (![me.device, me.person].every(c => /^[A-HJ-NP-Z2-9]{8}$/.test(c)) || !["train", "test"].includes(me.group))
+    me = {device: newCode(), person: newCode(), group: newGroup(), sent: false};
+  Object.assign(me, change);
   try { localStorage.setItem("eqraa", JSON.stringify(me)); } catch {}
   return me;
 }
-function pickSet(me) {              // a link ending in #3 gives set 3. Otherwise it's by chance.
-  const wanted = location.hash.slice(1), all = Object.keys(PAGE.sets), test = s => PAGE.test_sets.includes(s);
-  if (all.includes(wanted) && !me.done.length) return wanted;
-  // One voice is for training or for testing, never both. After the last set, the first ones come again.
-  const mine = me.done.length ? all.filter(s => test(s) === test(me.done[0])) : all, fresh = mine.filter(s => !me.done.includes(s));
-  const from = fresh.length ? fresh : mine;
-  return from[crypto.getRandomValues(new Uint32Array(1))[0] % from.length];
+function once() {                   // one person sends once. Someone else may use the same phone, and gets a code of their own.
+  const again = ONLINE && remember({}).sent;
+  $("already").hidden = !again; $("consent").hidden = again;
+}
+$("someone").onclick = $("another").onclick = () => {
+  remember({person: newCode(), sent: false});     // the device's code and group stay, so one device is never in both groups
+  $("consent").reset(); consent = null; sent = "";
+  go("consent"); once(); mayStart(); $("name").focus();
+};
+const chance = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;       // a whole number from 0 to n - 1
+// One voice is for training or for testing, never both. One device in 5 is for testing, or every link that ends in #test.
+const newGroup = () => ["train", "test"].find(g => location.hash === `#${g}`) || (chance(5) ? "train" : "test");
+
+// The next ayah, by chance. Test voices read the same test ayat first, so that their results can be compared.
+function draw() {
+  const used = new Set(clips.map(c => c.id)), fresh = ids => ids.filter(id => !used.has(id));
+  const test = consent.group === "test" ? fresh(PAGE.test) : [];
+  if (test.length) return test[chance(test.length)];
+  // A hat with 2 papers for each ayah, 3 if it has ض or غ, and 4 if it has ظ. The paper we take decides the kind of ayah.
+  const all = Object.keys(PAGE.ayat).filter(id => !PAGE.test.includes(id));
+  const hat = all.flatMap(id => Array(2 * boost(id)).fill(id)), kind = boost(hat[chance(hat.length)]);
+  const left = fresh(all).filter(id => boost(id) === kind);
+  // One of the ayat with the fewest recordings so far, all equally likely.
+  const sent = id => counts[id] || 0, least = left.reduce((n, id) => Math.min(n, sent(id)), Infinity);
+  const from = left.filter(id => sent(id) === least);
+  return from[chance(from.length)];
+}
+function addClip() {                // 4 at the usual speed, then 4 fast, and so on
+  const id = draw(), speed = clips.length % 8 < 4 ? "normal" : "fast";
+  clips.push({name: `${id}_${speed}`, id, speed});
 }
 function newCode() {
   const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // 32, without the look-alikes I O 0 1
   return [...crypto.getRandomValues(new Uint8Array(8))].map(x => letters[x % 32]).join("");
-}
-function shuffle(a) {               // so that nobody's first or last ayat are always the same ones
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
 }
 $("consent").onchange = $("name").oninput = mayStart;
 $("consent").onsubmit = e => {
   e.preventDefault();
   if ($("go").disabled) return;
   const name = $("name").value.trim();
-  // Another name on this device is another person, with a history of their own.
-  const me = remember(old => old.name && old.name !== name ? {person: newCode(), done: [], name} : {name});
-  const code = newCode(), set = pickSet(me);
+  const me = remember({name});
+  const code = newCode();
   takes.clear(); file = null; sent = ""; at = 0;
-  consent = {code, person: me.person, name, set, date: new Date().toLocaleDateString("en-CA"), consent_text_version: T.version, language: lang,
+  consent = {code, person: me.person, device: me.device, name, group: me.group, date: new Date().toLocaleDateString("en-CA"), consent_text_version: T.version, language: lang,
     agreed: true, microphone: chosen("microphone"), microphone_settings: []};
   if (consent.microphone === "other") consent.microphone_other = $("other").value.trim();
   for (const id of ["sex", "age", "tajweed", "riwayah"]) if (chosen(id)) consent[id] = chosen(id);
-  clips = shuffle([...PAGE.shared, ...PAGE.sets[set]]).map((id, k, all) => {
-    const speed = k < all.length / 2 ? "normal" : "fast";     // the fast half comes last
-    return {name: `${id}_${speed}`, id, speed};
-  });
-  $("beads").replaceChildren(...clips.map(() => { const li = document.createElement("li"); li.append(rosette()); return li; }));
+  clips = []; addClip();
+  $("beads").replaceChildren(...Array.from({length: GOAL}, () => { const li = document.createElement("li"); li.append(rosette()); return li; }));
+  go("before"); show(); $("tipsTitle").focus();
+};
+$("begin").onclick = () => {
   go("recite"); show();
   if (!navigator.mediaDevices?.getUserMedia) say("no_microphone", true);
 };
 function go(screen) {
-  for (const s of ["consent", "recite", "send"]) $(s).hidden = s !== screen;
+  for (const s of ["consent", "before", "recite", "send", "already"]) $(s).hidden = s !== screen;
   $("remove").hidden = !ONLINE || screen !== "consent";
   document.body.classList.toggle("reciting", screen !== "consent");
   $("credit").hidden = screen === "recite";     // leave the room to the ayah
@@ -283,15 +319,17 @@ function show() {
   const c = clips[at], have = takes.has(c.name);
   $("text").textContent = PAGE.ayat[c.id];
   $("speed").textContent = t(c.speed);
-  $("place").textContent = t("place", {n: at + 1});
+  $("text").classList.toggle("long", PAGE.ayat[c.id].split(" ").length > 8);
+  $("place").textContent = t(at < GOAL ? "place" : "place_more", {n: at + 1});
   [...$("beads").children].forEach((b, i) => {
-    b.className = `${takes.has(clips[i].name) ? "full" : ""} ${i === at ? "now" : ""}`;
+    b.className = `${clips[i] && takes.has(clips[i].name) ? "full" : ""} ${i === at ? "now" : ""}`;
   });
   $("rec").hidden = have && !live;
   $("rec").classList.toggle("on", !!live);
   $("rec").disabled = busy;
   $("rec").setAttribute("aria-label", t(live ? "stop" : "record"));
   $("after").hidden = !have || !!live;
+  $("enough").hidden = takes.size !== GOAL;
   $("back").disabled = at === 0; $("early").disabled = takes.size === 0;
   for (const id of ["back", "early", "language"]) $(id).classList.toggle("away", !!live || busy);
   if (said?.bad) say(said.key, true);
@@ -313,7 +351,8 @@ async function tap() {
       if (peak > 0.99) say("loud", true);
     } else {
       if (!navigator.mediaDevices?.getUserMedia) throw problem("no_microphone");
-      live = await openMic(hear);
+      const open = live = await openMic(hear);
+      setTimeout(() => { if (live === open) tap(); }, 55000);     // someone forgot to stop. The server refuses clips over 60 s.
       // What the browser really did. Never the device name: it can hold a person's name.
       const {noiseSuppression, echoCancellation, autoGainControl, sampleRate} = live.stream.getAudioTracks()[0].getSettings();
       const used = {noiseSuppression, echoCancellation, autoGainControl, sampleRate}, all = consent.microphone_settings;
@@ -333,7 +372,10 @@ $("listen").onclick = () => {
 };
 function move(step) {
   $("play").pause(); say();
-  if (at + step >= clips.length) return finish();
+  if (at + step === clips.length) {
+    if (full()) return finish();
+    addClip();
+  }
   at += step; show();
 }
 $("next").onclick = () => move(1);
@@ -341,23 +383,24 @@ $("back").onclick = () => move(-1);
 $("early").onclick = finish;
 
 // ---- 3. sending
+const full = () => clips.length >= MOST || [...takes.values()].reduce((n, b) => n + b.length, 0) > BYTES;
 function finish() { $("play").pause(); go("send"); showSend(); document.querySelector("#send h1").focus(); }
 function makeFile() {
   if (file) return file;
   const inside = [["consent.json", new TextEncoder().encode(JSON.stringify(consent, null, 1) + "\n")],
     ...clips.filter(c => takes.has(c.name)).map(c => [`${c.name}.wav`, takes.get(c.name)])];
-  return file = new File([zip(inside)], `eqraa_set${consent.set}_${consent.code}.zip`, {type: "application/zip"});
+  return file = new File([zip(inside)], `eqraa_${consent.code}.zip`, {type: "application/zip"});
 }
 function showSend() {
   if ($("send").hidden) return;
   $("thanks").textContent = t(sent === "sent" ? "done_sent" : ONLINE ? "done" : "done_file");
   $("code").textContent = consent.code;
-  $("ready").textContent = takes.size < clips.length ? t("done_early", {k: takes.size}) : "";
+  $("ready").textContent = `${t("done_early", {k: takes.size})} ${full() ? t("most") : sent ? "" : t("once")}`;
   $("share").textContent = t(ONLINE ? "send" : "save");
   $("share").disabled = sent === "sending";
   $("share").hidden = sent === "sent";
   $("another").hidden = sent !== "sent";
-  $("more").hidden = sent === "sending" || takes.size === clips.length && sent === "sent";
+  $("more").hidden = sent === "sending" || sent === "sent" || full();
   $("saved").textContent = sent ? t(sent, {f: makeFile().name}) : "";
 }
 $("share").onclick = async () => {
@@ -366,10 +409,10 @@ $("share").onclick = async () => {
     sent = "sending"; showSend();
     try {
       const r = await fetch("upload", {method: "POST", body: f, headers: {"Content-Type": "application/zip"}});
-      sent = r.ok ? "sent" : r.status === 429 || r.status === 507 ? "send_later" : r.status < 500 ? "send_refused" : "send_failed";
+      sent = r.ok ? "sent" : r.status === 429 || r.status === 507 ? "send_later" : r.status === 409 ? "send_twice" : r.status < 500 ? "send_refused" : "send_failed";
     } catch { sent = "send_failed"; }
     saved = sent === "sent";
-    if (saved) remember(me => ({done: [...new Set([...me.done, consent.set])]}));
+    if (saved) remember({sent: true});
   } else {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(f); a.download = f.name; a.click();
@@ -390,8 +433,7 @@ $("remove").onsubmit = async e => {
   } catch { $("removed").textContent = t("delete_failed"); }
   $("removeGo").disabled = false;
 };
-$("more").onclick = () => { go("recite"); const i = clips.findIndex(c => !takes.has(c.name)); at = i < 0 ? 0 : i; show(); };
-$("another").onclick = () => $("consent").requestSubmit();      // the same person, answers and policy
+$("more").onclick = () => { go("recite"); if (clips.every(c => takes.has(c.name))) addClip(); at = clips.findIndex(c => !takes.has(c.name)); show(); };
 $("language").onclick = () => setLanguage(lang === "ar" ? "en" : "ar");
 addEventListener("beforeunload", e => { if (!saved) e.preventDefault(); });
 
@@ -399,7 +441,8 @@ QUESTIONS.forEach(choices);
 $("draft").hidden = T.arabic_checked;
 $("remove").hidden = !ONLINE;
 $("name").value = remember().name || "";
-setLanguage("ar");
+setLanguage("ar"); once();
+if (ONLINE) fetch("counts").then(r => r.json()).then(c => { counts = c; }).catch(() => {});       // without it, chance alone decides
 </script>
 </body>
 </html>

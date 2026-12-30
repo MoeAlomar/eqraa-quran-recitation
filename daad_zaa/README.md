@@ -6,7 +6,7 @@ ayah numbers only. The text comes from quran-transcript, which carries the Tanzi
 Sets 1 and 2 begin with pairs that need no planned mistake: the Quran itself has nearly the same word once with ض and once with ظ,
 as in Al-Qiyamah 75:22 and 75:23. The model can lean on the word less there. It still gets the rest of the ayah as a hint.
 
-- `python daad_zaa/check_ayat.py` checks that none is a test ayah of ours, a sajda ayah, or already in the volunteers' sets.
+- `python daad_zaa/check_ayat.py` checks that none is a test ayah of ours, or a sajda ayah.
 - `python daad_zaa/check_ayat.py recordings/quranmb` also lists any that share a passage with QuranMB.
 - Someone qualified listens to every clip and writes the letter that was said. The ayah alone is not a label.
 - The model is judged on recitation only. A voice is for training or for testing, never both.
