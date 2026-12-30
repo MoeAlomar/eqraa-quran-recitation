@@ -110,6 +110,8 @@ html[dir=rtl] #code { text-align:end; }
     <p data-t="noise"></p>
     <fieldset id="sex"></fieldset>
     <fieldset id="age"></fieldset>
+    <fieldset id="tajweed"></fieldset>
+    <div><fieldset id="riwayah"></fieldset><p id="warsh" role="status" style="margin-top:.5rem"></p></div>
     <div>
       <label class="tick"><input type="checkbox" id="agree"><span data-t="agree"></span></label>
     </div>
@@ -238,7 +240,7 @@ function zip(files) {               // plain zip with no compression
 }
 const PAGE = {
  "text": {
-  "version": "8",
+  "version": "9",
   "arabic_checked": true,
   "contact": "",
   "title": {
@@ -361,13 +363,49 @@ const PAGE = {
     }
    }
   },
+  "tajweed": {
+   "en": "Do you know the rules of tajweed? (optional)",
+   "ar": "هل تعرف أحكام التجويد؟ (اختياري)",
+   "choices": {
+    "yes": {
+     "en": "Yes",
+     "ar": "نعم"
+    },
+    "a little": {
+     "en": "A little",
+     "ar": "قليلًا"
+    },
+    "no": {
+     "en": "No",
+     "ar": "لا"
+    }
+   }
+  },
+  "riwayah": {
+   "en": "Which riwayah will you recite in?",
+   "ar": "بأي رواية ستقرأ؟",
+   "choices": {
+    "hafs": {
+     "en": "Hafs",
+     "ar": "حفص"
+    },
+    "warsh": {
+     "en": "Warsh",
+     "ar": "ورش"
+    }
+   }
+  },
+  "warsh": {
+   "en": "Thank you. The ayat on this page are written in Hafs, so we can't record Warsh yet. If you also recite in Hafs, choose Hafs.",
+   "ar": "شكرًا لك. الآيات هنا مكتوبة برواية حفص، فلا نسجّل رواية ورش الآن. وإن كنت تقرأ برواية حفص أيضًا، فاختر حفص."
+  },
   "start": {
    "en": "Start reciting",
    "ar": "ابدأ التلاوة"
   },
   "missing": {
-   "en": "To start, write a name or nickname, choose your microphone and tick the box above.",
-   "ar": "لتبدأ، اكتب اسمك أو لقبك، واختر الميكروفون، وضع علامة الموافقة أعلاه."
+   "en": "To start, write a name or nickname, choose your microphone and riwayah, and tick the box above.",
+   "ar": "لتبدأ، اكتب اسمك أو لقبك، واختر الميكروفون والرواية، وضع علامة الموافقة أعلاه."
   },
   "normal": {
    "en": "At your usual speed",
@@ -724,6 +762,7 @@ function choices(id) {
   }));
   box.append(legend, row);
 }
+const QUESTIONS = ["microphone", "sex", "age", "tajweed", "riwayah"];
 const chosen = id => document.querySelector(`input[name=${id}]:checked`)?.value;
 function setLanguage(l) {
   lang = l;
@@ -731,7 +770,7 @@ function setLanguage(l) {
   $("language").textContent = lang === "ar" ? "English" : "العربية";
   $("language").lang = lang === "ar" ? "en" : "ar";
   document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
-  for (const id of ["microphone", "sex", "age"]) {
+  for (const id of QUESTIONS) {
     $(id).firstChild.textContent = T[id][lang];
     $(id).querySelectorAll("span").forEach(s => s.textContent = T[id].choices[s.dataset.choice][lang]);
   }
@@ -747,9 +786,11 @@ function setLanguage(l) {
 // ---- 1. consent
 function mayStart() {              // no recording without the tick
   $("otherBox").hidden = chosen("microphone") !== "other";
-  const ok = $("name").value.trim() && chosen("microphone") && $("agree").checked;
+  const warsh = chosen("riwayah") === "warsh";     // our text is Hafs, so nobody should read it in Warsh
+  const ok = $("name").value.trim() && chosen("microphone") && chosen("riwayah") === "hafs" && $("agree").checked;
   $("go").disabled = !ok;
-  $("missing").textContent = ok ? "" : t("missing");
+  $("warsh").textContent = warsh ? t("warsh") : "";
+  $("missing").textContent = ok || warsh ? "" : t("missing");
 }
 // This device remembers who recited and which sets were sent, so the next visit gives other ayat.
 function remember(change) {
@@ -791,7 +832,7 @@ $("consent").onsubmit = e => {
   consent = {code, person: me.person, name, set, date: new Date().toLocaleDateString("en-CA"), consent_text_version: T.version, language: lang,
     agreed: true, microphone: chosen("microphone"), microphone_settings: []};
   if (consent.microphone === "other") consent.microphone_other = $("other").value.trim();
-  for (const id of ["sex", "age"]) if (chosen(id)) consent[id] = chosen(id);
+  for (const id of ["sex", "age", "tajweed", "riwayah"]) if (chosen(id)) consent[id] = chosen(id);
   clips = shuffle([...PAGE.shared, ...PAGE.sets[set]]).map((id, k, all) => {
     const speed = k < all.length / 2 ? "normal" : "fast";     // the fast half comes last
     return {name: `${id}_${speed}`, id, speed};
@@ -926,7 +967,7 @@ $("another").onclick = () => $("consent").requestSubmit();      // the same pers
 $("language").onclick = () => setLanguage(lang === "ar" ? "en" : "ar");
 addEventListener("beforeunload", e => { if (!saved) e.preventDefault(); });
 
-["microphone", "sex", "age"].forEach(choices);
+QUESTIONS.forEach(choices);
 $("draft").hidden = T.arabic_checked;
 $("remove").hidden = !ONLINE;
 $("name").value = remember().name || "";

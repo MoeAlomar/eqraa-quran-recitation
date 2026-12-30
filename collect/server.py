@@ -26,7 +26,7 @@ PER_HOUR = {"upload": int(os.environ.get("UPLOADS_PER_HOUR", 30)), "delete": 20}
 SECONDS = (0.3, 60)              # shortest and longest clip
 CODE = re.compile(r"[A-HJ-NP-Z2-9]{8}")
 FIELDS = {"code", "person", "name", "set", "date", "consent_text_version", "language", "agreed", "microphone", "microphone_other",
-          "microphone_settings", "sex", "age"}
+          "microphone_settings", "sex", "age", "tajweed", "riwayah"}
 
 TEXT = json.loads((FAST / "volunteer_text.json").read_text(encoding="utf-8"))
 PLAN = json.loads((FAST / "volunteer_ayat.json").read_text(encoding="utf-8"))
@@ -65,8 +65,11 @@ def check_consent(c):
         raise ValueError("The microphone's name is too long")
     if not CODE.fullmatch(str(c.get("person"))) or not isinstance(c.get("name"), str) or not 1 <= len(c["name"].strip()) <= 40:
         raise ValueError("The name or nickname is missing or too long")
-    if "age" in c and c["age"] not in list(TEXT["age"]["choices"]):
-        raise ValueError("The age group is not on the page")
+    for question in ("age", "tajweed"):       # optional, but only the page's own answers
+        if question in c and c[question] not in list(TEXT[question]["choices"]):
+            raise ValueError(f"This answer is not on the page: {question}")
+    if c.get("riwayah") != "hafs":            # the page shows Hafs text only
+        raise ValueError("Only Hafs is recorded for now")
     if c.get("agreed") is not True:
         raise ValueError("Nobody agreed to the policy")
     return c["code"]

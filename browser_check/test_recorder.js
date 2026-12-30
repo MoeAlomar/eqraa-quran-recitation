@@ -74,7 +74,15 @@ assert.equal(await ready(), false);                       // nobody has agreed y
 await page.check("#agree");
 assert.equal(await ready(), false);                       // a name or nickname is needed too
 await page.fill("#name", "Test name");
+assert.equal(await ready(), false);                       // and the riwayah
+await page.check("input[value=warsh]", { force: true });
+assert.equal(await ready(), false);                       // the text is Hafs, so Warsh readers are thanked and can't start
+assert.equal(await page.textContent("#warsh"), await page.evaluate(() => t("warsh")));
+await shot("1b-warsh-ar");
+await page.check("input[value=hafs]", { force: true });
+assert.equal(await page.textContent("#warsh"), "");
 assert.equal(await ready(), true);
+await page.check("input[value='a little']", { force: true });
 await page.check("input[value=woman]", { force: true });
 await page.check("input[value='18-39']", { force: true });
 await page.click("#go");
@@ -98,7 +106,8 @@ assert.equal(clips.length, 8);
 assert.deepEqual(Object.keys(all.files), ["consent.json", ...clips.map(c => `${c.name}.wav`)]);
 const plan = JSON.parse(fs.readFileSync(new URL("../fast_test/volunteer_ayat.json", import.meta.url)));
 assert.deepEqual([...new Set(clips.map(c => c.id))].sort(), [...plan.shared, ...plan.sets[3]].sort());
-assert.deepEqual(Object.keys(all.consent), ["code", "person", "name", "set", "date", "consent_text_version", "language", "agreed", "microphone", "microphone_settings", "sex", "age"]);
+assert.deepEqual(Object.keys(all.consent), ["code", "person", "name", "set", "date", "consent_text_version", "language", "agreed", "microphone", "microphone_settings", "sex", "age", "tajweed", "riwayah"]);
+assert.deepEqual([all.consent.tajweed, all.consent.riwayah], ["a little", "hafs"]);
 assert.deepEqual([all.consent.set, all.consent.agreed, all.consent.sex, all.consent.microphone], ["3", true, "woman", "wired headset"]);
 assert.match(all.consent.date, /^\d{4}-\d\d-\d\d$/);
 assert.equal(all.consent.microphone_settings.length, 1);  // the same for every clip, and no device name
@@ -125,6 +134,7 @@ await page.click("#language");
 assert.equal(await page.isVisible("#other"), false);
 await page.fill("#name", "Someone");
 await page.check("#agree");
+await page.check("input[value=hafs]", { force: true });
 assert.equal(await ready(), false);                       // the microphone question needs an answer too
 await page.check("input[name=microphone][value=other]", { force: true });
 assert.equal(await ready(), true);                        // writing which one is optional

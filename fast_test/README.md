@@ -68,6 +68,8 @@ Few errors on correct ayat isn't enough to choose a model: one that corrects mis
 - **Sets 7 and 8 are for testing only.** They are 16 of the 20 ayat above, so results can be compared. Never train on these 20.
 - **A person is a training voice or a testing voice, never both.** `person` in consent.json is the same for every visit from one device. People write a name or a nickname, so also look for the same name on two devices.
 - **No recording without agreeing to the policy.** The server checks this too.
+- **Hafs only.** The page asks which riwayah people will recite in. Its text is Hafs, so someone who picks Warsh is thanked and can't start, and the server refuses anything but Hafs. Warsh needs a verified Warsh text first.
+- **Age and tajweed knowledge are optional questions.** The tajweed answer is what people say about themselves, not a tested level.
 - **A clip shows what we asked for, not what was said.** Someone must listen before a clip is used as a training label.
 
 All the words on the page are in `volunteer_text.json`. After the Arabic has been checked, set `arabic_checked` to `true` and run `swap_test/build.py`, which removes the draft warning.

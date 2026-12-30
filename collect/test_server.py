@@ -27,7 +27,7 @@ class Receiver(unittest.TestCase):
         import server
         self.s = importlib.reload(server)
         self.web = TestClient(self.s.app)
-        self.consent = {"code": "ABCDEFGH", "person": "PPPPPPPP", "name": "x", "set": "3", "agreed": True, "consent_text_version": self.s.TEXT["version"]}
+        self.consent = {"code": "ABCDEFGH", "person": "PPPPPPPP", "name": "x", "set": "3", "agreed": True, "riwayah": "hafs", "consent_text_version": self.s.TEXT["version"]}
         self.clip = f"{self.s.PLAN['sets']['3'][0]}_normal.wav"
 
     def tearDown(self):
@@ -48,7 +48,7 @@ class Receiver(unittest.TestCase):
         return sorted(p.name for p in (Path(self.dir.name) / "recordings").iterdir())
 
     def test_a_good_recording_is_kept_exactly(self):
-        data = self.zip(age="18-39")
+        data = self.zip(age="18-39", tajweed="a little")
         self.assertEqual(self.send(data), 201)
         self.assertEqual((Path(self.dir.name) / "recordings/ABCDEFGH.zip").read_bytes(), data)
         self.assertEqual(self.stored(), ["ABCDEFGH.zip"])
@@ -69,6 +69,7 @@ class Receiver(unittest.TestCase):
             "long microphone name": self.zip(microphone_other="x" * 61),
             "extra field": self.zip(phone="1"), "unknown age": self.zip(age="12"), "age is a list": self.zip(age=["18-39"]), "no name": self.zip(name=" "), "long name": self.zip(name="x" * 41),
             "bad person": self.zip(person="x"),
+            "unknown tajweed answer": self.zip(tajweed="expert"), "Warsh": self.zip(riwayah="warsh"), "no riwayah": self.zip(riwayah=None),
         }
         for why, data in bad.items():
             self.assertEqual(self.send(data), 422, why)
