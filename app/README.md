@@ -42,7 +42,7 @@ because memory ran out, the next visit says at which step. `node app/test_phone.
 ## Known false marks
 
 Any mistake marks the whole word, so one misheard letter turns a correct word red: 17 of 274 correct words in Moe's clips, 1 of 123 in
-al-Qahtani's and 656 of 3,839 (17%) in QuranMB. It marks 1,076 of the 1,442 words that QuranMB's experts heard as wrong (75%).
+al-Qahtani's and 634 of 3,839 (17%) in QuranMB. It marks 1,073 of the 1,442 words that QuranMB's experts heard as wrong (74%).
 
 Vowels, measured on Muaalem FastConformer: on correct vowels, another one was heard 0 of 704 times in our own clips and 361 of
 14,178 times (2.5%) in QuranMB, so 206 of 753 fully correct QuranMB clips would get at least one wrong mark. Of the real vowel

@@ -152,9 +152,9 @@ where only the length or the doubling differs are left out, because the rule doe
 
 | | Before | After |
 |---|---|---|
-| QuranMB, words said wrong: marked | 90 of 1,442 | 1,076 of 1,442 (74.6%) |
+| QuranMB, words said wrong: marked | 90 of 1,442 | 1,073 of 1,442 (74.4%) |
 | of them only a letter / only a vowel / both | 50 of 975 / 3 of 281 / 37 of 186 | 753 / 199 / 124 |
-| QuranMB, words said right: marked | 43 of 3,839 | 656 of 3,839 (17.1%) |
+| QuranMB, words said right: marked | 43 of 3,839 | 634 of 3,839 (16.5%) |
 | Moe, normal and fast, words said right: marked | 0 of 274 | 17 of 274 |
 | al-Qahtani, words said right: marked | 0 of 123 | 1 of 123 |
 
