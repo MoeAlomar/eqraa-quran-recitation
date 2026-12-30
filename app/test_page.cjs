@@ -80,6 +80,10 @@ const type = p => p.endsWith(".js") ? "text/javascript" : p.endsWith(".json") ? 
       if (process.argv[4]) await page.screenshot({ path: process.argv[4], fullPage: true });
     }
   }
+  await page.setChecked("#tajweed", true);
+  await page.evaluate(async h => { eqraa.pick(112, 1); window.heard = h; eqraa.show(await eqraa.check()); }, flat.replace(/د[^د]*$/, "ت"));
+  assert.equal(await red(), 1);
+  assert.doesNotMatch(await page.textContent("#result"), /نقاط/);                  // no dots to look for
   await recite("letter");
   await page.focus("#text .wrong");
   await page.keyboard.press("Enter");

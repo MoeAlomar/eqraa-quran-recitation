@@ -188,7 +188,8 @@ function draw() {
   if (last.words.size) parts.push(`كلمات خاطئة أو منسية: ${digits(last.words.size)}`);
   if (last.added.length) parts.push(`كلمات زائدة: ${digits(last.added.length)}`);
   $("result").textContent = (parts.length ? parts.join("، ") : "لم ألحظ خطأ.") + (last.words.size ? ". اضغط على الكلمة الحمراء لترى ما سمعته." : "");
-  if (tajweed.length) $("result").textContent += ` تنبيهات القلقلة: ${digits(tajweed.length)}. اضغط على الكلمة التي تحتها نقاط.`;
+  const dotted = tajweed.filter(k => !last.words.has(all.word[k])).length;      // a red word shows no dots
+  if (dotted) $("result").textContent += ` تنبيهات القلقلة: ${digits(dotted)}. اضغط على الكلمة التي تحتها نقاط.`;
   $("result").hidden = false;
 }
 
