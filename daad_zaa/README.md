@@ -13,3 +13,6 @@ as in Al-Qiyamah 75:22 and 75:23. The model can lean on the word less there. It 
 
 `dal_ta` is one more set of 8, for د and ت. Both models often write ت for a correct د: Muaalem FastConformer in 101 of 474 on
 QuranMB, Muaalem v3.2 in 108 of 474. The set is rich in both letters, above all in د with sukun.
+
+Open: Al-Fatihah 1:7, Al-Waqi'ah 56:43 and perhaps 56:30 share a passage with QuranMB, our test. Replace them before anyone records
+these sets. The 8 `dal_ta` ayat still have to be compared with QuranMB.

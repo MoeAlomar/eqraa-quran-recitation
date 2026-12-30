@@ -25,7 +25,8 @@ def in_quranmb(home, ayat):
     for k, text in ayat.items():
         whole = heard(text)
         for want in texts:
-            if want[2:-3] in whole or len(whole) > 7 and whole[2:-3] in want:
+            # A text this short has too little left after the cut, so it must be the same as a whole.
+            if want == whole or len(want) > 7 and want[2:-3] in whole or len(whole) > 7 and whole[2:-3] in want:
                 out.append(k)
                 break
     return out, len(texts)
