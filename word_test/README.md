@@ -117,3 +117,16 @@ Quran still gets letter marks only, and words that differ only in vowels are the
 The similar words in the test are simulated: the audio is real, and the checker expects another word. What was really said is then
 always a word of the Quran, which flatters the rule a little. The rules of `follow.py` stay as they are for the 16 new clips, and
 both versions are scored on them.
+
+**Result** (3e8f2aa, Muaalem FastConformer, rule unchanged after it). "Any mark" counts a marked letter too.
+
+| | Similar words, whole word marked | Similar words, any mark | Correct words, whole word marked | Correct words, any mark |
+|---|---|---|---|---|
+| QuranMB | 850 to 2,515 of 2,758 | 2,713 to 2,751 | 49 to 186 of 4,182 | 531 to 556 |
+| Moe, normal | 21 to 90 of 95 | 93 to 95 | 0 to 2 of 137 | 8 to 9 |
+| Moe, fast | 21 to 93 of 95 | 93 to 95 | 0 to 2 of 137 | 9 to 9 |
+| al-Qahtani | 18 to 82 of 83 | 81 to 83 | 0 to 0 of 123 | 2 to 2 |
+
+So most similar words already had a marked letter. The rule turns it into a marked word, and it does the same to some letters that the
+model misheard in correct words. On the 4 real similar slips, whole words went from 0 to 3, and any mark from 3 to 4. In one of
+them the next word is marked too. The 5 clips without a mistake got the same marks as before.
