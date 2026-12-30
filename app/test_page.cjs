@@ -66,6 +66,21 @@ const type = p => p.endsWith(".js") ? "text/javascript" : p.endsWith(".json") ? 
   assert.ok(await page.evaluate(() => window.earClosed));
   await recite("letter");
   assert.equal(await page.$$eval("#text .good", x => x.length), total - 1);
+  // Tajweed: only with the switch on, and never red.
+  const QALQALAH = "\u0687", ikhlas = JSON.parse(app("ayat.json")).find(x => x.number === 112).ayat[0];
+  const flat = [...ikhlas.want].map((c, k) => c + ikhlas.vowels[k]).join("");
+  for (const [heard, on, notes] of [[flat, false, 0], [flat, true, 1], [flat + QALQALAH, true, 0]]) {
+    await page.setChecked("#tajweed", on);
+    await page.evaluate(async h => { eqraa.pick(112, 1); window.heard = h; eqraa.show(await eqraa.check()); }, heard);
+    assert.equal(await red(), 0);
+    assert.equal(await page.$$eval("#text .note", x => x.length), notes);
+    if (notes) {
+      await page.click("#text .note");
+      assert.match(await page.textContent("#why"), /لم أسمع القلقلة على حرف د/);
+      if (process.argv[4]) await page.screenshot({ path: process.argv[4], fullPage: true });
+    }
+  }
+  await recite("letter");
   await page.focus("#text .wrong");
   await page.keyboard.press("Enter");
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "too wide");
