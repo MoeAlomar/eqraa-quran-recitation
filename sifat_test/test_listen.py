@@ -1,0 +1,89 @@
+"""python -m unittest discover sifat_test   (made-up scores, no model). Needs numpy and quran-transcript."""
+import contextlib
+import io
+import sys
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import listen  # noqa: E402
+from compare import CONSONANTS, load_clips  # noqa: E402
+
+SYMBOLS = ["[PAD]", *CONSONANTS, "ا", "ۦ", "ۥ", "َ", "ُ", "ِ", "ں", "۾", "ڇ"]
+LEVELS = {"phonemes": {s: i for i, s in enumerate(SYMBOLS)},
+          "tikraar": {"[PAD]": 0, "[مكرر]": 1, "[لا تكرار]": 2},
+          "istitala": {"[PAD]": 0, "[مستطيل]": 1, "[لا إستطالة]": 2}}
+
+
+def scores(ids, size, sure=0.9):
+    """Each answer for one row, with a silent row after it."""
+    rows = np.full((2 * len(ids), size), (1 - sure) / (size - 1))
+    for t, i in enumerate(ids):
+        rows[2 * t, i] = rows[2 * t + 1, 0] = sure
+    return np.log(rows)
+
+
+def clip(sounds, letter_heard=None, sifa_heard=None):
+    """A clip said as written. letter_heard and sifa_heard change what an output hears for ر."""
+    text = "".join(sounds.split())
+    lp = {"phonemes": scores([LEVELS["phonemes"][letter_heard if letter_heard and c == "ر" else c] for c in text], len(SYMBOLS))}
+    for k, (letter, _, _) in listen.SIFAT.items():
+        flip = sifa_heard if k == "tikraar" else None
+        lp[k] = scores([1 if (g == letter) != bool(flip and g == flip) else 2 for g in listen.groups(sounds)], 3)
+    return lp
+
+
+class Listen(unittest.TestCase):
+    sounds = "بِرَبِضَ"
+
+    def got(self, **kw):
+        return {w: (h, {k: v > 0 for k, v in g.items()}) for w, h, g in listen.judge(clip(self.sounds, **kw), self.sounds, LEVELS)}
+
+    def test_agrees_when_all_is_right(self):
+        for w, (h, objects) in self.got().items():
+            self.assertEqual((h, objects), (w, {"tikraar": False, "istitala": False}))
+
+    def test_objects_when_takrar_is_missing(self):
+        got = self.got(sifa_heard="ر")
+        self.assertEqual(got["ر"], ("ر", {"tikraar": True, "istitala": False}))
+        self.assertFalse(got["ض"][1]["tikraar"] or got["ب"][1]["tikraar"])
+
+    def test_objects_when_another_letter_gets_takrar(self):
+        self.assertTrue(self.got(sifa_heard="ض")["ض"][1]["tikraar"])
+
+    def test_the_letter_output_is_read_separately(self):
+        self.assertEqual(self.got(letter_heard="ل")["ر"], ("ل", {"tikraar": False, "istitala": False}))
+
+    def test_every_real_text_splits_the_same_way(self):
+        for name, c in load_clips().items():
+            lp = clip(c["sounds"])
+            got = listen.judge(lp, c["sounds"], LEVELS)
+            self.assertIsNotNone(got, name)
+            self.assertFalse([w for w, h, g in got if h != w or max(g.values()) > 0], name)
+
+    def test_the_sifat_follow_the_letter_in_the_package(self):
+        """takrar is on every ر and nothing else, istitala on every ض and nothing else."""
+        from quran_transcript import Aya, MoshafAttributes, quran_phonetizer
+        m = MoshafAttributes(rewaya="hafs", madd_monfasel_len=4, madd_mottasel_len=4, madd_mottasel_waqf=4, madd_aared_len=4)
+        for sura in range(78, 115):
+            for aya in range(1, Aya(sura, 1).get().num_ayat_in_sura + 1):
+                out = quran_phonetizer(Aya(sura, aya).get().uthmani, m, remove_spaces=True)
+                self.assertEqual([s.phonemes[0] for s in out.sifat], listen.groups(out.phonemes))
+                for s in out.sifat:
+                    self.assertEqual((s.tikraar == "mokarar", s.istitala == "mostateel"), (s.phonemes[0] == "ر", s.phonemes[0] == "ض"))
+
+    def test_report(self):
+        text = io.StringIO()
+        rows = [("ر", "ر", "ر", {"tikraar": 1.0, "istitala": -1}), ("ر", "l", "ر", {"tikraar": 2.0, "istitala": -1}),
+                ("ب", "ب", "ب", {"tikraar": -1, "istitala": -1})]
+        with contextlib.redirect_stdout(text):
+            listen.report([rows, None])
+        self.assertIn("1 clips scored, 1 left out, 3 consonants", text.getvalue())
+        self.assertEqual(text.getvalue().count("wrote ر: 1 objections, 0 none"), 2)
+        self.assertIn("ر's sifa in 0 of 1", text.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
