@@ -11,7 +11,11 @@ BRANCH=main
 MODEL=https://huggingface.co/obadx/muaalem-fastconformer-base-v1/resolve/6fe7b3ad531f202e5e0f828277fa24b67d061e08
 WEIGHTS=882353de75defb2fd9c28f671497da848ebd8bc0f124aa1639a09f489bca9677
 
-if [ -d "$CODE/.git" ]; then git -C "$CODE" pull --ff-only
+if [ -d "$CODE/.git" ]; then
+  # Works also when this branch was renamed or its history was rewritten. It stops if a file was changed here by hand.
+  [ -z "$(git -C "$CODE" status --porcelain --untracked-files=no)" ] || { echo "Files were changed in $CODE. Nothing was updated."; exit 1; }
+  git -C "$CODE" fetch --depth 1 origin "$BRANCH"
+  git -C "$CODE" checkout -q -B "$BRANCH" FETCH_HEAD
 else git clone --depth 1 --branch "$BRANCH" "$REPO" "$CODE"; fi
 cd "$CODE"
 (cd browser_check && npm ci --omit=dev --ignore-scripts --no-audit --no-fund)

@@ -17,7 +17,11 @@ if [ "${1:-}" = pack ]; then
   exit
 fi
 
-if [ -d "$CODE/.git" ]; then git -C "$CODE" pull --ff-only
+if [ -d "$CODE/.git" ]; then
+  # Works also when this branch was renamed or its history was rewritten. It stops if a file was changed here by hand.
+  [ -z "$(git -C "$CODE" status --porcelain --untracked-files=no)" ] || { echo "Files were changed in $CODE. Nothing was updated."; exit 1; }
+  git -C "$CODE" fetch --depth 1 origin "$BRANCH"
+  git -C "$CODE" checkout -q -B "$BRANCH" FETCH_HEAD
 else git clone --depth 1 --branch "$BRANCH" "$REPO" "$CODE"; fi
 mkdir -p "$DATA"; chmod 700 "$DATA"
 
