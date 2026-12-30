@@ -152,23 +152,22 @@ def heavy(folder):
     from quran_transcript import Aya
     folder = Path(folder)
     levels = json.loads((folder / "levels.json").read_text(encoding="utf-8"))
-    ra, rows = levels["phonemes"]["ر"], []
+    ra, rows = levels["phonemes"]["ر"], {"right": [], "flipped": []}
     for p in json.loads((ROOT / "sifat_test/heavy.json").read_text(encoding="utf-8")):
-        paths = [folder / f"{p['id']}_{k}.npz" for k in ("right", "flipped")]
-        if not all(x.exists() for x in paths):
-            print(f"  {p['id']}: left out, a recording is missing")
-            continue
         text, sign = Aya(p["sura"], p["aya"]).get().uthmani, 1 if p["right"] == "heavy" else -1
-        got = [np.load(x) for x in paths]
-        a, b = (sign * weight(g["tafkheem_or_taqeeq"], text, levels["tafkheem_or_taqeeq"]) for g in got)
-        wrote = [bool((g["phonemes"].argmax(axis=1) == ra).any()) for g in got]
-        rows.append((a, b, *wrote))
-        print(f"  {p['id']} {p['sura']}:{p['aya']} should be {p['right']}: said right {a:+.1f}, flipped {b:+.1f} (above 0 = heard as it should be)")
-    n = len(rows)
-    print(f"flipped ر noticed: {sum(b < 0 for _, b, _, _ in rows)} of {n}")
-    print(f"right ر objected to: {sum(a < 0 for a, _, _, _ in rows)} of {n}")
-    print(f"right clip fits better than its flipped clip: {sum(a > b for a, b, _, _ in rows)} of {n}")
-    print(f"letter output wrote ر: right {sum(r for _, _, r, _ in rows)}, flipped {sum(f for _, _, _, f in rows)}, of {n}")
+        for kind in ("right", "flipped") if p["right"] == "heavy" else ("right",):
+            path = folder / f"{p['id']}_{kind}.npz"
+            if not path.exists():
+                print(f"  {p['id']} {kind}: missing")
+                continue
+            got = np.load(path)
+            fit = sign * weight(got["tafkheem_or_taqeeq"], text, levels["tafkheem_or_taqeeq"])
+            wrote = bool((got["phonemes"].argmax(axis=1) == ra).any())
+            rows[kind].append((fit, wrote))
+            print(f"  {p['id']} {p['sura']}:{p['aya']} should be {p['right']}, said {kind}: {fit:+.1f} (above 0 = heard as it should be)")
+    for kind, title in (("flipped", "heavy ر said light, noticed"), ("right", "right ر objected to")):
+        got = rows[kind]
+        print(f"{title}: {sum(f < 0 for f, _ in got)} of {len(got)} (letter output wrote ر in {sum(w for _, w in got)})")
 
 
 def report(clips):

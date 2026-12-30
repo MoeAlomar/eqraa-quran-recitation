@@ -42,14 +42,16 @@ output for heavy and light. Muaalem FastConformer, the model in the app, has it 
 v3.2 listens, or works out the answer from the neighbouring sounds.
 
 `heavy.json` has 10 ayat with exactly one ر, 5 heavy and 5 light by the rules of quran-transcript, and none where the ر is
-at the stop. `record.html` (built by `python swap_test/build.py`) asks for each ayah twice: the ر said right, then the
-other way on purpose. The ayah on the page is never changed.
+at the stop. `record.html` (built by `python swap_test/build.py`) asks for the ر said right, and for a heavy one
+also said light on purpose. The ayah on the page is never changed.
 
 - For each clip, two readings are compared: this ر heavy, or light. The other letters keep their own answer. No tuning.
-- **It listens** if it notices at least 8 of the 10 flipped ر and objects to at most 1 of the 10 right ones. Then teaching
+- Changed while recording, before any clip was scored: a light ر said heavy (as in 101:2) is unnatural to say and hardly
+  a real mistake. So only the 5 heavy ر are said the other way, and the 5 light ones only the right way: 15 clips.
+- **It listens** if it notices at least 4 of the 5 flipped ر and objects to at most 1 of the 10 right ones. Then teaching
   this output to FastConformer is worth trying.
-- **It guesses** if it notices 3 or fewer. Then v3.2 can't be the teacher. In between, we need more recordings.
-- One voice, 20 clips. Someone who knows tajweed must confirm what was said. We report counts.
+- **It guesses** if it notices 1 or none. Then v3.2 can't be the teacher. In between, we need more recordings.
+- One voice, 15 clips. Someone who knows tajweed must confirm what was said. We report counts.
 
 ## What this can't show
 

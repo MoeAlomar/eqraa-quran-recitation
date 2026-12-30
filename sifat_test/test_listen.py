@@ -107,7 +107,7 @@ class Listen(unittest.TestCase):
         from quran_transcript import Aya, quran_phonetizer
         weights = {"[PAD]": 0, "[مفخم]": 1, "[مرقق]": 2, "[أدنى المفخم]": 3}
         plan = json.loads((Path(listen.__file__).parent / "heavy.json").read_text(encoding="utf-8"))
-        for listens, noticed in ((True, 10), (False, 0)):
+        for listens, noticed in ((True, 5), (False, 0)):
             with tempfile.TemporaryDirectory() as d:
                 (Path(d) / "levels.json").write_text(json.dumps({**LEVELS, "tafkheem_or_taqeeq": weights}), encoding="utf-8")
                 for p in plan:
@@ -123,9 +123,8 @@ class Listen(unittest.TestCase):
                 text = io.StringIO()
                 with contextlib.redirect_stdout(text):
                     listen.heavy(d)
-            self.assertIn(f"flipped ر noticed: {noticed} of 10", text.getvalue())
-            self.assertIn("right ر objected to: 0 of 10", text.getvalue())
-            self.assertIn("letter output wrote ر: right 10, flipped 10, of 10", text.getvalue())
+            self.assertIn(f"heavy ر said light, noticed: {noticed} of 5 (letter output wrote ر in 5)", text.getvalue())
+            self.assertIn("right ر objected to: 0 of 10 (letter output wrote ر in 10)", text.getvalue())
 
     def test_report(self):
         text = io.StringIO()

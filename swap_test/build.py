@@ -113,12 +113,12 @@ def ra(text):
 
 
 def heavy_clips(items):
-    """The ر as it should be, then the other way. The ayah is shown unchanged, and the change is only described."""
+    """The ر as it should be, and a heavy one also said light. The ayah is shown unchanged; the change is only described."""
     for i in items:
         word, right = ra(i["text"])
         if right != i["right"]:
             raise ValueError(f"{i['id']}: the package says {right}")
-        for name, way in (("right", right), ("flipped", "light" if right == "heavy" else "heavy")):
+        for name, way in (("right", right), ("flipped", "light"))[:2 if right == "heavy" else 1]:
             how = "Recite this correctly. The ر in the green word is" if name == "right" else (
                 "Same ayah, but on purpose make the ر in the green word")
             yield {"name": f"{i['id']}_{name}", "how": f"{how} {HEAVY[way]}:", "text": i["text"], "green": word}
