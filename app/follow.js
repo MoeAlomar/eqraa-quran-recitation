@@ -86,10 +86,10 @@ export function opening(said, want) {
       // Still in the middle of it, and the ayah doesn't start like that
       else if (known >= 3 && 4 * part <= known && beginning(want, said.slice(at)).part > part) return said.length;
     }
-    // Its last sound and the same first sound of the ayah were heard as one
-    if (cut > at) at = cut < said.length && said[cut - 1] === want[0] && said[cut] !== want[0] ? cut - 1 : cut;
+    at = cut;
   }
-  return at;
+  // Its last sound and the same first sound of the ayah were heard as one
+  return at && at < said.length && said[at - 1] === want[0] && said[at] !== want[0] ? at - 1 : at;
 }
 
 // Differences between `text` and the start of `said`: whole: all of the text against the first `length` sounds.
