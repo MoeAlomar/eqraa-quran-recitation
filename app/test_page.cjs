@@ -113,6 +113,21 @@ const type = p => p.endsWith(".js") ? "text/javascript" : p.endsWith(".json") ? 
   // If live listening breaks, the recording is checked instead.
   assert.deepEqual(await record(true), { listened: 1, ended: false, closed: true, broke: true });
   assert.equal(await page.textContent("#result"), "لم ألحظ خطأ.");
+  // The button glows with the voice only while it is on the screen, and not after the recording.
+  const glow = () => page.evaluate(() => document.getElementById("rec").style.getPropertyValue("--voice"));
+  const glows = on => page.waitForFunction(on => !!document.getElementById("rec").style.getPropertyValue("--voice") === on, on);
+  await page.evaluate(() => { eqraa.pick(79, 1, 46); window.heard = ""; });
+  await page.click("#rec");
+  await glows(true);
+  await page.evaluate(() => scrollTo(0, 0));
+  await glows(false);
+  await page.waitForTimeout(300);
+  assert.equal(await glow(), "");
+  await page.evaluate(() => document.getElementById("rec").scrollIntoView());
+  await glows(true);
+  await page.click("#rec");
+  await page.waitForFunction(() => !document.getElementById("rec").disabled);
+  assert.equal(await glow(), "");
   await browser.close();
   console.log(process.exitCode ? "failed" : "ok");
 })().catch(e => { console.error(e); process.exit(1); });
