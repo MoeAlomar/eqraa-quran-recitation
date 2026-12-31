@@ -7,6 +7,7 @@ import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
 
 const shots = process.argv[2], server = process.argv[3];
 const page_url = server ?? new URL("../fast_test/record_others.html", import.meta.url).href;
@@ -48,6 +49,7 @@ async function finished() {
   for (let p = 0; zip.readUInt32LE(p) === 0x04034b50;) {
     const size = zip.readUInt32LE(p + 18), n = zip.readUInt16LE(p + 26), at = p + 30 + n;
     files[zip.toString("utf8", p + 30, at)] = zip.subarray(at, at + size);
+    assert.equal(zip.readUInt32LE(p + 14), zlib.crc32(zip.subarray(at, at + size)), "the zip holds the right checksums");
     p = at + size;
   }
   if (server) {
