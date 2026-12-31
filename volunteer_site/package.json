@@ -1,0 +1,13 @@
+{
+  "name": "eqraa-volunteer-site",
+  "private": true,
+  "type": "module",
+  "description": "The volunteer recording page on Netlify. Clips go to a private Hugging Face dataset.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@huggingface/hub": "2.19.1",
+    "@netlify/blobs": "11.1.15"
+  }
+}

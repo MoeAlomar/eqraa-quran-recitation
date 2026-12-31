@@ -1,0 +1,17 @@
+# Netlify serves the volunteer recording page from volunteer_site/. See volunteer_site/README.md.
+[build]
+  base = "volunteer_site"
+  command = "python3 build.py"
+  publish = "site"
+  functions = "functions"
+
+[functions]
+  node_bundler = "esbuild"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "microphone=(self), camera=(), geolocation=()"
+    Cache-Control = "no-cache"
