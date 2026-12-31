@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1c2f66">
 <title>إقرأ</title>
+<link rel="preload" href="/fonts/quran.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="ayat.json" as="fetch" crossorigin>
 <!-- Fonts, all under the SIL Open Font License 1.1: Amiri Quran, Reem Kufi, Readex Pro. Notices: /fonts/LICENSES.txt -->
 <style>
 @font-face { font-family:Quran; src:url("/fonts/quran.woff2"); }
@@ -68,6 +70,8 @@ details p { margin-top:.5rem; } details a { color:inherit; }
 <script type="importmap">{"imports": {
   "@litertjs/core": "/node_modules/@litertjs/core/dist/index.js",
   "@litertjs/wasm-utils": "/node_modules/@litertjs/wasm-utils/dist/index.js"}}</script>
+<link rel="modulepreload" href="./follow.js">
+<link rel="modulepreload" href="./tajweed.js">
 </head>
 <body>
 <header><div class="in">
@@ -105,11 +109,11 @@ details p { margin-top:.5rem; } details a { color:inherit; }
 
 <script src="/recorder.js"></script>
 <script type="module">
-import { load, listen, listener, resampler, readWav } from "/engine.js";
 import { check as compare, forgiveStart, join, live, pairVowels } from "./follow.js";
 import { notes as tajweedNotes, units } from "./tajweed.js";
 const $ = id => document.getElementById(id), say = t => $("say").textContent = t;
 const digits = n => n.toLocaleString("ar-SA-u-nu-arab");
+let load, listen, listener, resampler, readWav;       // from engine.js, which loads after the ayat are on the screen
 let suras, mic, colours = null, ready = false, last = null, url = null;     // last: the marks now on the screen
 
 const range = () => ({ s: suras[$("sura").value], from: +$("from").value, to: +$("to").value });
@@ -263,7 +267,7 @@ function liveColours(rate) {
     async stop() { stopped = true; await working; ear.close(); },
   };
 }
-window.eqraa = { check, liveColours, show: marks => { clear(); last = marks; draw(); }, readWav, pick: (sura, from, to = from) => {     // for tests: the tests' own recordings
+window.eqraa = { check, liveColours, show: marks => { clear(); last = marks; draw(); }, get readWav() { return readWav; }, pick: (sura, from, to = from) => {     // for tests: the tests' own recordings
   pickSura(suras.findIndex(s => s.number === sura)); pickAyat(from - 1, to - 1); } };
 
 const problems = { short: "التسجيل قصير جدًا. أعد التلاوة.", silent: "لم أسمع صوتًا. تأكد من الميكروفون.",
@@ -343,6 +347,7 @@ try {
   suras = await (await fetch("ayat.json")).json();
   $("sura").replaceChildren(...suras.map((s, k) => option(k, s.name)));
   pickSura(suras.findIndex(s => s.number === 103));
+  ({ load, listen, listener, resampler, readWav } = await import("/engine.js"));
   await Promise.all(["Quran", "Title", "Body"].map(f => document.fonts.load(`20px ${f}`, "اa")));
   await load(crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1);
   await listen(new Float32Array(16000));      // the first run is slower, so do it now
