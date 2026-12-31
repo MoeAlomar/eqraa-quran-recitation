@@ -29,7 +29,7 @@ export async function load(threads) {
   const names = ["vocab.json", "fastconformer_streaming_processor_f32.tflite", "fastconformer_streaming_int8.tflite"];
   const [files] = await Promise.all([
     Promise.all(names.map(n => getFile(`/model/${n}`))),
-    loadLiteRt("/node_modules/@litertjs/core/wasm/", { threads: threads > 1 })]);
+    loadLiteRt("/litertjs-2.6.0/core/wasm/", { threads: threads > 1 })]);
   symbols = symbolsInOrder(JSON.parse(new TextDecoder().decode(files[0])));
   processor = await loadAndCompile(files[1], { accelerator: "wasm", cpuOptions: { numThreads: 1 } });
   model = await loadAndCompile(files[2], { accelerator: "wasm", cpuOptions: { numThreads: threads } });

@@ -12,15 +12,17 @@
 		Referrer-Policy no-referrer
 		X-Frame-Options DENY
 		Permissions-Policy "microphone=(self), camera=(), geolocation=()"
-		Cache-Control no-cache
 		-Server
 	}
+	header Cache-Control no-cache
 	encode zstd gzip
 	@get method GET HEAD
 	handle @get {
-		handle_path /node_modules/@litertjs/* {
-			header Cache-Control "max-age=31536000, immutable"
+		# The runtime. Browsers keep it for a year without asking again, so its version is in the address.
+		handle_path /litertjs-2.6.0/* {
 			root * /srv/litertjs
+			@exists file
+			header @exists Cache-Control "max-age=31536000, immutable"
 			file_server
 		}
 		handle /model/* {
