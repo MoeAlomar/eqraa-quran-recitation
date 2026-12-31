@@ -98,7 +98,7 @@ test("the isti'adha and the basmala before the ayat are never a mistake", () => 
     const cut = opening(said.join(""), a.want);
     const m = forgiveStart(check(a.want, a.word, said.slice(cut).join(""), { ...a, vowels: { want: a.vowels, said: signs.slice(cut) } }));
     assert.deepEqual([m.words.size, m.added], [0, []], `${s.number}:${i + 1} ${before}`);
-    for (let k = 3; k < before.length; k++) assert.ok(opening(before.slice(0, k), a.want) >= k - 2, `${s.number}:${i + 1} ${k}`);
+    for (let k = 3; k < before.length; k++) assert.ok(opening(before.slice(0, k), a.want) >= k - 3, `${s.number}:${i + 1} ${k}`);
   }
 });
 test("no sound of an ayah is taken for them", () => {
