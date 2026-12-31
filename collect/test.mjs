@@ -28,7 +28,7 @@ const send = async (store, body, part = "1-of-1") => (await call(store, "POST", 
 const count = async store => (await call(store, "GET", "/counts")).json();
 
 test("a good recording is kept exactly, in as many parts as the page sends", async () => {
-  const s = memory(), one = zip({ age: "18-39", tajweed: "a little" }), two = zip({}, { [`${B}_fast.wav`]: wav() });
+  const s = memory(), one = zip({ age: 25, tajweed: "a little" }), two = zip({}, { [`${B}_normal.wav`]: wav() });
   assert.equal(await send(s, one, "1-of-2"), 201);
   assert.equal(await send(s, two, "2-of-2"), 201);
   assert.deepEqual(Buffer.from(s.files.get("recordings/ABCDEFGH/1-of-2.zip")), one);
@@ -42,7 +42,7 @@ test("bad uploads are refused and leave nothing", async () => {
     "a test ayah in a training voice": zip({}, { [`${plan.test[0]}_normal.wav`]: wav() }), "not a WAV": zip({}, { [clip]: Buffer.alloc(9000) }),
     "wrong rate": zip({}, { [clip]: wav(1, 48000) }), "too short": zip({}, { [clip]: wav(0.1) }), "too long": zip({}, { [clip]: wav(61) }),
     "no tick": zip({ agreed: false }), "old policy": zip({ consent_text_version: "1" }), "extra field": zip({ email: "x" }), "no name": zip({ name: " " }),
-    "bad code": zip({ code: "../x" }), warsh: zip({ riwayah: "warsh" }), "unknown age": zip({ age: "7" }), "odd group": zip({ group: "toString" }),
+    "bad code": zip({ code: "../x" }), warsh: zip({ riwayah: "warsh" }), "too young": zip({ age: 17 }), "age as text": zip({ age: "25" }), "odd group": zip({ group: "toString" }),
   };
   const s = memory();
   for (const [why, body] of Object.entries(bad)) assert.equal(await send(s, body), 422, why);
@@ -61,12 +61,12 @@ test("one set from each device, but a phone may repeat its own", async () => {
 });
 test("a test voice is not counted", async () => {
   const s = memory();
-  assert.equal(await send(s, zip({ group: "test" }, { [`${plan.test[0]}_fast.wav`]: wav() })), 201);
+  assert.equal(await send(s, zip({ group: "test" }, { [`${plan.test[0]}_normal.wav`]: wav() })), 201);
   assert.deepEqual(await count(s), {});
 });
 test("deleting removes every part, and the device may send again", async () => {
   const s = memory();
-  await send(s, zip(), "1-of-2"); await send(s, zip({}, { [`${B}_fast.wav`]: wav() }), "2-of-2");
+  await send(s, zip(), "1-of-2"); await send(s, zip({}, { [`${B}_normal.wav`]: wav() }), "2-of-2");
   assert.equal((await call(s, "DELETE", "/recordings/BBBBBBBB")).status, 404);
   assert.equal((await call(s, "DELETE", "/recordings/ABCDEFGH")).status, 204);
   assert.deepEqual([...s.files.keys()], ["index/ABCDEFGH.deleted"]);

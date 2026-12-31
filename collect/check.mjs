@@ -42,8 +42,9 @@ function checkConsent(c) {
   need(c.consent_text_version === text.version && Object.hasOwn(AYAT, c.group), "The page is out of date. Open the link again.");
   need(CODE.test(c.device) && typeof c.name === "string" && c.name.trim() && c.name.trim().length <= 40, "The name or nickname is missing or too long");
   need(typeof (c.microphone_other ?? "") === "string" && (c.microphone_other ?? "").length <= 60, "The microphone's name is too long");
-  for (const question of ["age", "tajweed"])     // optional, but only the page's own answers
-    need(c[question] === undefined || Object.hasOwn(text[question].choices, c[question]), `This answer is not on the page: ${question}`);
+  // Both are optional. We take no recordings from people under 18.
+  need(c.age === undefined || (Number.isInteger(c.age) && c.age >= 18 && c.age <= 99), "The age must be a number from 18 to 99");
+  need(c.tajweed === undefined || Object.hasOwn(text.tajweed.choices, c.tajweed), "This answer is not on the page: tajweed");
   need(c.riwayah === "hafs", "Only Hafs is recorded for now");       // the page shows Hafs text only
   need(c.agreed === true, "Nobody agreed to the policy");
 }
@@ -56,7 +57,7 @@ export function check(bytes) {
   try { consent = JSON.parse(files[0][1]); } catch { need(false, "consent.json can't be read"); }
   checkConsent(consent);
   const ayat = files.slice(1).map(([name, clip]) => {
-    const id = name.match(/^(\w{3,6})_(normal|fast)\.wav$/)?.[1];
+    const id = name.match(/^(\w{3,6})_normal\.wav$/)?.[1];
     need(id && AYAT[consent.group].has(id), "The zip holds a file we didn't ask for");
     checkClip(name, clip);
     return id;

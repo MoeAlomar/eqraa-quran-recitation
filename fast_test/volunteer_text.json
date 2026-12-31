@@ -1,10 +1,10 @@
 {
- "version": "11",
+ "version": "12",
  "arabic_checked": true,
  "contact": "",
  "title": {"en": "Lend your recitation", "ar": "ساعدنا بتلاوتك"},
- "intro": {"en": "We are building a tool that listens to Quran recitation and helps people revise. It needs to hear many ordinary voices. You will recite 8 short ayat, 4 at your usual speed and 4 fast. After that, go on if you like, up to 30.",
-           "ar": "نبني أداة تستمع لتلاوة القرآن وتعين على المراجعة، وتحتاج أن تسمع أصواتًا كثيرة. ستقرأ 8 آيات قصيرة: 4 بسرعتك المعتادة، ثم 4 بسرعة. وبعدها تابع إن شئت، حتى 30 آية."},
+ "intro": {"en": "We are building a tool that listens to Quran recitation and helps people revise. It needs to hear many ordinary voices. You will recite 8 short ayat at your usual speed. After that, go on if you like, up to 30.",
+           "ar": "نبني أداة تستمع لتلاوة القرآن وتعين على المراجعة، وتحتاج أن تسمع أصواتًا كثيرة. ستقرأ 8 آيات قصيرة بسرعتك المعتادة. وبعدها تابع إن شئت، حتى 30 آية."},
  "before": {"en": "Recording policy", "ar": "سياسة التسجيل"},
  "points": [
   {"en": "Taking part is optional. You can stop at any time.",
@@ -37,8 +37,8 @@
            "ar": "اختر مكانًا هادئًا. وإذا كان في سماعتك أو حاسوبك عزل للضوضاء في الميكروفون، فأوقفه أولًا."},
  "sex": {"en": "Whose voice is it? (optional)", "ar": "صوت من؟ (اختياري)",
          "choices": {"man": {"en": "Male", "ar": "ذكر"}, "woman": {"en": "Female", "ar": "أنثى"}}},
- "age": {"en": "Age (optional)", "ar": "العمر (اختياري)",
-         "choices": {"18-39": {"en": "18 to 39", "ar": "18 إلى 39"}, "40-59": {"en": "40 to 59", "ar": "40 إلى 59"}, "60+": {"en": "60 or over", "ar": "60 فأكثر"}}},
+ "age": {"en": "Age (optional)", "ar": "العمر (اختياري)"},
+ "young": {"en": "Thank you. For now, only people aged 18 or over can take part.", "ar": "شكرًا لك. المشاركة متاحة حاليًا لمن عمره 18 سنة فأكثر."},
  "tajweed": {"en": "Do you know the rules of tajweed? (optional)", "ar": "هل تعرف أحكام التجويد؟ (اختياري)",
              "choices": {"yes": {"en": "Yes", "ar": "نعم"}, "a little": {"en": "A little", "ar": "قليلًا"}, "no": {"en": "No", "ar": "لا"}}},
  "riwayah": {"en": "Which riwayah will you recite in?", "ar": "بأي رواية ستقرأ؟",
@@ -56,8 +56,6 @@
   {"en": "You can send only once, so press Send when you have recorded all you want.", "ar": "الإرسال مرة واحدة فقط، فاضغط «إرسال» بعد أن تسجّل كل ما تريد."}
  ],
  "begin": {"en": "Start", "ar": "ابدأ"},
- "normal": {"en": "At your usual speed", "ar": "بسرعتك المعتادة"},
- "fast": {"en": "Recite this one fast", "ar": "اقرأ هذه بسرعة"},
  "place": {"en": "Ayah {n} of 8", "ar": "الآية {n} من 8"},
  "place_more": {"en": "Ayah {n}", "ar": "الآية {n}"},
  "enough": {"en": "Thank you, you have done 8. Go on if you like, up to 30.", "ar": "شكرًا لك، أتممت 8 آيات. تابع إن شئت، حتى 30 آية."},

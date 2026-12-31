@@ -86,7 +86,15 @@ assert.equal(await page.textContent("#warsh"), "");
 assert.equal(await ready(), true);
 await page.check("input[value='a little']", { force: true });
 await page.check("input[value=woman]", { force: true });
-await page.check("input[value='18-39']", { force: true });
+await page.locator("#age").pressSequentially("1");
+assert.equal(await page.textContent("#young"), "");       // they may still be typing
+await page.locator("#age").pressSequentially("٧");         // Arabic digits work too, and 17 can't start
+assert.deepEqual([await page.inputValue("#age"), await ready()], ["17", false]);
+assert.equal(await page.textContent("#young"), await page.evaluate(() => t("young")));
+await shot("1d-young-ar");
+await page.fill("#age", "25 years");
+assert.deepEqual([await page.inputValue("#age"), await page.textContent("#young"), await ready()], ["25", "", true]);
+await shot("1e-age-ar");
 await page.click("#go");
 assert.equal(await page.isVisible("#rec"), false);        // the tips come first
 await shot("1c-tips-ar");
@@ -94,7 +102,7 @@ await page.click("#begin");
 await shot("2-recite-ar");
 for (let i = 0; i < 10; i++) {                             // the counter goes to 8, and they go on for 2 more
   const c = await page.evaluate(() => clips[at]);
-  assert.equal(c.speed, i % 8 < 4 ? "normal" : "fast");
+  assert.equal(c.name, `${c.id}_normal`);
   assert.equal(await page.textContent("#text"), await page.evaluate(id => PAGE.ayat[id], c.id));
   assert.equal(await page.textContent("#place"), await page.evaluate(([k, n]) => t(k, { n }), [i < 8 ? "place" : "place_more", i + 1]));
   await page.click("#rec");
@@ -118,8 +126,8 @@ const plan = JSON.parse(fs.readFileSync(new URL("../fast_test/volunteer_ayat.jso
 const train = new Set(plan.train.map(k => k.map(n => String(n).padStart(3, "0")).join("")));
 assert.equal(new Set(clips.map(c => c.id)).size, 10);     // no ayah twice
 assert.ok(clips.every(c => train.has(c.id)));             // and no test ayah
-assert.deepEqual(Object.keys(all.consent), ["code", "device", "name", "group", "date", "consent_text_version", "language", "agreed", "microphone", "microphone_settings", "sex", "age", "tajweed", "riwayah"]);
-assert.deepEqual([all.consent.tajweed, all.consent.riwayah], ["a little", "hafs"]);
+assert.deepEqual(Object.keys(all.consent), ["code", "device", "name", "group", "date", "consent_text_version", "language", "agreed", "microphone", "microphone_settings", "sex", "tajweed", "riwayah", "age"]);
+assert.deepEqual([all.consent.age, all.consent.tajweed, all.consent.riwayah], [25, "a little", "hafs"]);
 assert.deepEqual([all.consent.group, all.consent.agreed, all.consent.sex, all.consent.microphone], ["train", true, "woman", "wired headset"]);
 assert.match(all.consent.date, /^\d{4}-\d\d-\d\d$/);
 assert.equal(all.consent.microphone_settings.length, 1);  // the same for every clip, and no device name
@@ -204,7 +212,7 @@ if (server) {
   await page.evaluate(() => { consent = { group: "test" }; clips = []; at = 0; addClip(); go("recite"); show(); });
 } else await page.click("#more");
 for (const id of await page.evaluate(() => Object.keys(PAGE.ayat))) {
-  await page.evaluate(id => { clips[at] = { name: "x", id, speed: "normal" }; show(); }, id);
+  await page.evaluate(id => { clips[at] = { name: "x", id }; show(); }, id);
   const [wide, tall] = await page.evaluate(() => [document.documentElement.scrollWidth, $("rec").getBoundingClientRect().bottom]);
   assert.ok(wide <= 360, `${id} is too wide`);
   if (tall > 640) low.push([Math.round(tall), id]);
