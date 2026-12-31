@@ -19,10 +19,9 @@ We use a bucket and not a dataset, because a dataset keeps old versions. A file 
 
 1. On Hugging Face, create a **private** bucket, and a fine-grained access token that can write to that bucket only.
 2. In the Netlify project, set `HF_BUCKET` (`name/bucket`) and `HF_TOKEN` (as a secret). The key never goes in the code.
-3. From a computer that is signed in to Netlify:
+3. From a computer that is signed in to Netlify, in a fresh clone of this project, so that nothing private can be uploaded:
 
 ```
-cd collect && npm ci
 npx netlify-cli deploy --build --prod
 ```
 
