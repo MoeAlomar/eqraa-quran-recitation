@@ -2,10 +2,12 @@ import importlib
 import io
 import json
 import os
+import shutil
 import struct
 import tarfile
 import tempfile
 import unittest
+import unittest.mock
 import zipfile
 from pathlib import Path
 
@@ -105,6 +107,33 @@ class Receiver(unittest.TestCase):
         self.assertEqual(self.send(self.zip()), 410)          # it can't come back by accident
         self.assertNotIn("DDDDDDDD", (Path(self.dir.name) / "devices.txt").read_text())
         self.assertEqual(self.send(self.zip(code="BBBBBBBB")), 201)       # the device may send a new recording
+
+    def test_the_page_is_sent_small_and_only_when_it_changed(self):
+        page = (self.s.FAST / "record_others.html").read_bytes()
+
+        def get(accept="", **headers):
+            return self.web.get("/", headers={"Accept-Encoding": accept, **headers})
+        for accept, small in {"gzip, deflate, br, zstd": True, "GZIP ; q=0.5": True, "*": True, "br, *;q=0.1": True, "": False, "br": False, "identity": False,
+                              "gzip;q=0": False, "br, gzip; q=0.000": False, "gzip;q=0, *": False, "*;q=0": False, "gzip;q=0.001": True}.items():
+            got = get(accept)
+            self.assertEqual((got.status_code, got.content == page, got.headers.get("content-encoding")), (200, True, "gzip" if small else None), accept)
+            self.assertEqual(int(got.headers["content-length"]) < len(page) / 2, small, accept)
+            self.assertEqual((got.headers["cache-control"], got.headers["vary"], got.headers["content-type"]), ("no-cache", "Accept-Encoding", "text/html; charset=utf-8"))
+        tag = get().headers["etag"]
+        for known, status in {tag: 304, tag[2:]: 304, f'"old", {tag}': 304, f'{tag},W/"old"': 304, " * ": 304, '"old"': 200, tag[2:-1]: 200, tag[3:-1]: 200, "": 200}.items():
+            for accept in "gzip", "":
+                got = get(accept, **{"If-None-Match": known})
+                self.assertEqual((got.status_code, len(got.content)), (status, 0 if status == 304 else len(page)), known)
+                self.assertEqual((got.headers["etag"], got.headers["cache-control"], got.headers["vary"]), (tag, "no-cache", "Accept-Encoding"))
+
+    def test_an_updated_page_is_sent_at_once(self):
+        with tempfile.TemporaryDirectory() as new, unittest.mock.patch.dict(os.environ, PAGE_FOLDER=new):
+            for name in "volunteer_text.json", "volunteer_ayat.json":
+                shutil.copy(self.s.FAST / name, new)
+            old = self.web.get("/").headers["etag"]
+            (Path(new) / "record_others.html").write_text("a new page")
+            got = TestClient(importlib.reload(self.s).app).get("/", headers={"If-None-Match": old})
+            self.assertEqual((got.status_code, got.text), (200, "a new page"))
 
     def test_nothing_can_be_listed_or_downloaded(self):
         self.send(self.zip())

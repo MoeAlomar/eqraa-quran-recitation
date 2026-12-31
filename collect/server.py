@@ -3,6 +3,8 @@
 There is no way to list or download recordings over the web. The owner gets them with fetch.py, over SSH.
 Run it with docker compose, see README.md.
 """
+import gzip
+import hashlib
 import json
 import os
 import re
@@ -15,7 +17,7 @@ from collections import Counter, defaultdict, deque
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import Response
 
 FAST = Path(os.environ.get("PAGE_FOLDER", Path(__file__).resolve().parent.parent / "fast_test"))
 DATA = Path(os.environ.get("DATA_FOLDER", "data"))
@@ -33,6 +35,9 @@ PLAN = json.loads((FAST / "volunteer_ayat.json").read_text(encoding="utf-8"))
 TRAIN = {f"{sura:03}{aya:03}" for sura, aya in PLAN["train"]}
 MOST = 30                                                        # ayat from one person, the same as on the page
 AYAT = {"train": TRAIN, "test": TRAIN | set(PLAN["test"])}       # what each kind of voice may read
+PAGE = (FAST / "record_others.html").read_bytes()
+SMALL = gzip.compress(PAGE)                                      # made once, when the server starts. An update restarts it.
+TAG = f'"{hashlib.sha256(PAGE).hexdigest()[:20]}"'               # changes only when the page does
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 seen = defaultdict(deque)        # times of recent requests. Only in memory: internet addresses are never saved.
 
@@ -136,9 +141,23 @@ def show_counts():
     return Response(json.dumps(counts()), media_type="application/json", headers={"Cache-Control": "no-store"})
 
 
+def takes_gzip(accepted):
+    """Reads Accept-Encoding: "gzip;q=0" means no gzip, and "*" stands for every kind that isn't named."""
+    kinds = dict(kind.partition(";")[::2] for kind in re.sub(r"\s", "", accepted.lower()).split(","))
+    return not re.fullmatch(r"q=0(\.0*)?", kinds.get("gzip", kinds.get("*", "q=0")))
+
+
 @app.get("/")
-def page():
-    return FileResponse(FAST / "record_others.html", media_type="text/html", headers={"Cache-Control": "no-cache"})
+def page(request: Request):
+    """The browser asks each time if the page changed (no-cache), and gets it again only if it did."""
+    sent = {name: ",".join(request.headers.getlist(name)) for name in ("if-none-match", "accept-encoding")}
+    # W/ means the same page, not the same bytes: one tag for both forms.
+    headers = {"Cache-Control": "no-cache", "ETag": f"W/{TAG}", "Vary": "Accept-Encoding"}
+    if TAG in sent["if-none-match"] or sent["if-none-match"].strip() == "*":
+        return Response(status_code=304, headers=headers)
+    if takes_gzip(sent["accept-encoding"]):
+        return Response(SMALL, media_type="text/html", headers={**headers, "Content-Encoding": "gzip"})
+    return Response(PAGE, media_type="text/html", headers=headers)
 
 
 @app.post("/upload", status_code=201)
