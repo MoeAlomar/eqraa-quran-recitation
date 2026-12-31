@@ -2,6 +2,8 @@
 
 Pick ayat from the last thirtieth of the Quran, recite them, and see which words and letters the model heard differently.
 Everything runs inside the page: after loading, the browser refuses every request the page might make.
+One can already recite while the model loads. The sound waits in the page until the model is ready. During that time the browser still lets the
+page ask its own server for files, because the model comes from there, but no other server.
 
 ```
 microphone -> Muaalem FastConformer -> consonants heard -> rules of word_test/verse.py -> marks

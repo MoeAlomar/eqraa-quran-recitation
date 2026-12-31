@@ -2,6 +2,9 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<!-- One may recite while the model still loads. So from the start the browser lets this page ask only its own server for files, and after loading
+     lockNetwork() refuses that too. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' data:; worker-src 'self'; connect-src 'self'; font-src 'self'; style-src 'unsafe-inline'; media-src blob:; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1c2f66">
 <title>إقرأ</title>
@@ -115,6 +118,8 @@ const $ = id => document.getElementById(id), say = t => $("say").textContent = t
 const digits = n => n.toLocaleString("ar-SA-u-nu-arab");
 let load, listen, listener, resampler, readWav;       // from engine.js, which loads after the ayat are on the screen
 let suras, mic, colours = null, ready = false, last = null, url = null;     // last: the marks now on the screen
+let broken = null, loadingEnds;                        // broken: why the model didn't load
+const loadingEnded = new Promise(r => { loadingEnds = r; }), loadingText = $("say").textContent;
 
 const range = () => ({ s: suras[$("sura").value], from: +$("from").value, to: +$("to").value });
 const option = (value, text) => Object.assign(document.createElement("option"), { value, textContent: text });
@@ -227,10 +232,27 @@ async function check(audio, live) {
 
 // Colour the words while the reciter is still speaking. hear(samples) takes the microphone's pieces, stop() ends it.
 // The colours are a first answer. At the end the rules read everything that was heard once more. The model doesn't listen twice.
+// While the model is still loading, the sound waits here. Then the colours catch up.
 const PIECE = 8320, QUIET = 20, LATE = 5;       // samples per turn (0.52 s); rows of 40 ms without a new sound; seconds behind
 function liveColours(rate) {
-  const all = chosen(), words = [...$("text").querySelectorAll(".w")], ear = listener(), slower = resampler(rate);
-  let waiting = [], count = 0, stopped = false, working = null;
+  const all = chosen(), words = [...$("text").querySelectorAll(".w")];
+  let ear, slower, pieces = [], next = 0, left = 0;        // pieces: as the microphone gave them. From `next` on, `left` samples still wait
+  let waiting = [], count = 0, stopped = false, ended = false, working = null;
+  let least = 0;                    // the least that we were behind since the model was ready
+  const behind = () => count + left * 16000 / rate;
+  const started = loadingEnded.then(() => {
+    if (broken) stopped = true;
+    if (!stopped) { slower = resampler(rate); ear = listener(); least = behind(); }
+  }).catch(e => { stopped = true; console.error(e); });
+  function take(enough) {         // from the microphone's speed to the model's
+    while (count < enough && next < pieces.length) {
+      const y = slower(pieces[next]);
+      left -= pieces[next].length;
+      pieces[next++] = null;
+      waiting.push(y); count += y.length;
+    }
+    if (next === pieces.length) { pieces = []; next = 0; }
+  }
   const known = new Map();          // a word keeps its colour until there is a new one, so nothing blinks
   function colour(colours, notes = []) {
     for (const [n, c] of colours) known.set(n, c);
@@ -239,38 +261,48 @@ function liveColours(rate) {
       el.classList.toggle("good", c === true);
       el.classList.toggle("wrong", c === false);
       el.classList.toggle("note", c === true && notes.some(m => m.w === n));
-      if (c !== undefined && !was) el.scrollIntoView({ block: "nearest" });
+      if (c !== undefined && !was && behind() <= LATE * 16000) el.scrollIntoView({ block: "nearest" });
     });
   }
   async function work() {
+    await started;
     try {
-      while (!stopped && count >= PIECE) {
+      while (!stopped) {
+        take(PIECE);
+        if (count < PIECE) break;
         // A slow phone can fall behind. Then we stop colouring, and the check at the end still works.
-        if (count > LATE * 16000) { stopped = true; known.clear(); colour(known); document.body.classList.remove("hide"); say("هذا الجهاز بطيء، فستظهر الألوان بعد أن تنتهي."); break; }
+        least = Math.min(least, behind());
+        if (behind() > least + LATE * 16000) { stopped = true; known.clear(); colour(known); document.body.classList.remove("hide"); say("هذا الجهاز بطيء، فستظهر الألوان بعد أن تنتهي."); break; }
         const x = new Float32Array(count);
         let at = 0; for (const p of waiting) { x.set(p, at); at += p.length; }
         waiting = [x.slice(PIECE)]; count -= PIECE;
-        const now = await ear.push(x.subarray(0, PIECE)), [said, options] = heard(now, all);
-        const quiet = now.still >= QUIET, { colours, steps } = live(all.want, all.word, said, options, quiet);
-        if (!stopped) colour(colours, $("tajweed").checked ? tajweedNotes(steps, all.want, all.rules, options.sounds, !quiet) : []);
+        const now = await ear.push(x.subarray(0, PIECE));
+        if (!ended) show(now);
         await new Promise(r => setTimeout(r));          // let the page draw
       }
     } catch (e) { stopped = true; console.error(e); }
     working = null;
   }
+  function show(now) {
+    const [said, options] = heard(now, all);
+    const quiet = now.still >= QUIET, { colours, steps } = live(all.want, all.word, said, options, quiet);
+    if (!stopped) colour(colours, $("tajweed").checked ? tajweedNotes(steps, all.want, all.rules, options.sounds, !quiet) : []);
+  }
   return {
     hear(x) {
       if (stopped) return;
-      const y = slower(x);
-      waiting.push(y); count += y.length;
-      if (count >= PIECE) working ||= work();
+      pieces.push(x); left += x.length;
+      if (behind() >= PIECE) working ||= work();
     },
-    async stop() { stopped = true; await working; ear.close(); },
+    async stop() { stopped = true; if (ear) { await working; ear.close(); } },
     // The rest of the sound, then everything that was heard. Null if live listening gave up: then check() listens to the recording.
     async finish() {
+      ended = true;
+      await started;
       await working;
-      if (stopped) { ear.close(); return null; }
+      if (stopped) { ear?.close(); return null; }
       stopped = true;
+      take(Infinity);
       const x = new Float32Array(count);
       let at = 0; for (const p of waiting) { x.set(p, at); at += p.length; }
       try { await ear.push(x); return await ear.end(); }
@@ -283,7 +315,7 @@ window.eqraa = { check, liveColours, show: marks => { clear(); last = marks; dra
 
 const problems = { short: "التسجيل قصير جدًا. أعد التلاوة.", silent: "لم أسمع صوتًا. تأكد من الميكروفون.",
   NotAllowedError: "اسمح للصفحة باستخدام الميكروفون ثم أعد المحاولة.", NotFoundError: "لا يوجد ميكروفون في هذا الجهاز." };
-const wrongWith = e => say(problems[e.code] || problems[e.name] || `حدث خطأ: ${e.message}`);
+const wrongWith = e => say(e === broken ? `لم يعمل النموذج: ${e.message}` : problems[e.code] || problems[e.name] || `حدث خطأ: ${e.message}`);
 function busy(on) {
   for (const id of ["sura", "from", "to", "back", "next"]) $(id).disabled = on;
 }
@@ -299,6 +331,7 @@ $("rec").onclick = async () => {
         $("rec").style.setProperty("--voice", Math.min(1, 6 * Math.sqrt(x.reduce((a, b) => a + b * b, 0) / x.length)));
         if (colours) colours.hear(x); else early.push(x);
       });
+      if (broken) { closeMic(mic).catch(() => {}); throw broken; }
       colours = liveColours(mic.ctx.sampleRate);
       early.forEach(colours.hear);
       document.body.classList.toggle("hide", $("hide").checked);
@@ -314,25 +347,30 @@ $("rec").onclick = async () => {
     $("rec").textContent = "ابدأ التلاوة";
     say("أراجع تلاوتك…");
     const ear = colours;
+    let kept = false;
     try {
       const { bytes } = await closeMic(m).catch(async e => { await ear.stop(); throw e; });     // the last sounds still arrive
       colours = null;
-      const now = await ear.finish(), marks = await check(now ? null : readWav(bytes.buffer), now);
-      document.body.classList.remove("hide");
-      busy(false);
-      clear();
-      last = marks;
-      draw();
       if (url) URL.revokeObjectURL(url);
       url = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
       const { s, from, to } = range();
       $("play").src = $("save").href = url;
       $("save").download = `eqraa_${s.number}_${from + 1}-${to + 1}.wav`;
+      kept = true;
+      if (!ready) $("extra").hidden = false;        // the model may still take minutes. Meanwhile one can hear and save the recording
+      const now = await ear.finish();
+      if (broken) throw broken;
+      const marks = await check(now ? null : readWav(bytes.buffer), now);
+      document.body.classList.remove("hide");
+      busy(false);
+      clear();
+      last = marks;
+      draw();
       $("extra").hidden = false;
       say("");
-    } catch (e) { colours = null; document.body.classList.remove("hide"); busy(false); clear(); wrongWith(e); }
+    } catch (e) { colours = null; document.body.classList.remove("hide"); busy(false); clear(); $("extra").hidden = !kept; wrongWith(e); }
   }
-  $("rec").disabled = false;
+  $("rec").disabled = !!broken && !mic;
 };
 $("tajweed").onchange = () => { if (!mic && last) { $("why").hidden = true; draw(); } };
 $("sura").onchange = () => pickSura(+$("sura").value);
@@ -359,15 +397,20 @@ try {
   suras = await (await fetch("ayat.json")).json();
   $("sura").replaceChildren(...suras.map((s, k) => option(k, s.name)));
   pickSura(suras.findIndex(s => s.number === 103));
+  $("rec").disabled = false;                  // the sound of an early start waits in the page until the model is ready
   ({ load, listen, listener, resampler, readWav } = await import("/engine.js"));
   await Promise.all(["Quran", "Title", "Body"].map(f => document.fonts.load(`20px ${f}`, "اa")));
   await load(crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1);
   await listen(new Float32Array(16000));      // the first run is slower, so do it now
-  lockNetwork();
   ready = true;
-  $("rec").disabled = false;
-  say("اختر الآيات ثم ابدأ. لا داعي للبسملة.");
-} catch (e) { say(`لم يعمل النموذج: ${e.message}`); }
+} catch (e) { broken = e; }
+lockNetwork();
+loadingEnds();
+if (broken) {
+  document.body.classList.remove("hide");
+  $("rec").disabled ||= !mic;               // one who is reciting can still stop, and keeps the recording
+  wrongWith(broken);
+} else if ($("say").textContent === loadingText) say("اختر الآيات ثم ابدأ. لا داعي للبسملة.");
 window.eqraa.ready = ready;
 </script>
 </body>
