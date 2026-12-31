@@ -1,7 +1,7 @@
 # The volunteers' page on Netlify. See collect/README.md. The paths below start in collect/.
 [build]
   base = "collect"
-  command = "mkdir -p site && cp ../fast_test/record_others.html site/index.html"
+  command = "node build.mjs"
   publish = "site"
   functions = "functions"
 [functions]
