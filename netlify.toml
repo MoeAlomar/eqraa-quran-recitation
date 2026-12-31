@@ -8,6 +8,12 @@
   ignore = "[ \"$CACHED_COMMIT_REF\" != \"$COMMIT_REF\" ] && git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ../netlify.toml ../fast_test/record_others.html ../fast_test/volunteer_text.json ../fast_test/volunteer_ayat.json"
 [functions]
   node_bundler = "esbuild"
+# People should see one address only.
+[[redirects]]
+  from = "https://eqraa-website.netlify.app/*"
+  to = "https://eqraa.website/:splat"
+  status = 301
+  force = true
 [[headers]]
   for = "/*"
   [headers.values]
