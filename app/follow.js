@@ -23,13 +23,13 @@ export function pairVowels(sounds) {
 
 // The best way through the ayah: steps of [place in the ayah or null, what was heard or null], or "back" for a jump.
 // A consonant that was heard also has its place in `said`. `ends`: places where another ayah starts, so one may stop there.
-// `open`: the reciter is still speaking, so the path may end anywhere at no price.
-export function follow(want, word, said, ends = [], open = false) {
+// `open`: the reciter is still speaking, so the path may end anywhere at no price. `middle`: one may start in the middle.
+export function follow(want, word, said, ends = [], open = false, middle = true) {
   const n = want.length, m = said.length, w = n + 1;
   const first = [], late = new Set();
   for (let i = 0; i < n; i++) if (!i || word[i] !== word[i - 1]) {
     first.push(i);
-    if (word[i] >= 2 && m) late.add(i);
+    if (middle && word[i] >= 2 && m) late.add(i);
   }
   const s = new Float64Array((m + 1) * w), step = new Uint8Array((m + 1) * w), from = new Int32Array((m + 1) * w);
   const NONE = 0, PAIR = 1, MISSING = 2, EXTRA = 3, START = 4, BACK = 5;
@@ -62,12 +62,51 @@ export function follow(want, word, said, ends = [], open = false) {
   const end = i;
   while (step[j * w + i]) {
     const h = step[j * w + i], before = from[j * w + i];
-    if (h === START) return i < end ? { steps: steps.reverse(), start: i, end } : follow(want, word, said, [], open);
+    if (h === START) return i < end ? { steps: steps.reverse(), start: i, end } : follow(want, word, said, [], open, false);
     steps.push(h === BACK ? "back" : h === MISSING ? [i - 1, null] : h === EXTRA ? [null, said[j - 1]] : [i - 1, said[j - 1], j - 1]);
     if (h === PAIR || h === EXTRA) j--;
     i = before;
   }
   return { steps: steps.reverse(), start: 0, end };
+}
+
+// What people say before they recite, as consonants: the isti'adha (short and long) and the basmala. build.py checks the
+// basmala against the sounds of the text.
+const ISTIADHA = ["ءعذبلهمنشطنرجم", "ءعذبلهسمععلممنشطنرجم"], BASMALA = "بسملهرحمنرحم";
+
+// How many of the consonants in `said` are the isti'adha or the basmala, and not the ayah. All of them while it isn't finished.
+// Up to a quarter of its sounds may differ.
+export function opening(said, want) {
+  let at = 0;
+  for (const texts of [ISTIADHA, [BASMALA]]) {
+    let most = -Infinity, cut = at;
+    for (const text of texts) {
+      const { whole, length, part, known } = beginning(text, said.slice(at));
+      if (4 * whole <= text.length) { if (text.length - 2 * whole > most) [most, cut] = [text.length - 2 * whole, at + length]; }
+      // Still in the middle of it, and the ayah doesn't start like that
+      else if (known >= 3 && 4 * part <= known && beginning(want, said.slice(at)).part > part) return said.length;
+    }
+    // Its last sound and the same first sound of the ayah were heard as one
+    if (cut > at) at = cut < said.length && said[cut - 1] === want[0] && said[cut] !== want[0] ? cut - 1 : cut;
+  }
+  return at;
+}
+
+// Differences between `text` and the start of `said`: whole: all of the text against the first `length` sounds.
+// part: the first `known` sounds of the text against all of `said`.
+function beginning(text, said) {
+  let row = [...text.slice(0, said.length + 6)].reduce((a, _, i) => [...a, i + 1], [0]);
+  const cut = row.length <= text.length;
+  let whole = cut ? Infinity : text.length, length = 0;
+  for (let j = 1; j <= Math.min(said.length, text.length + 6); j++) {
+    const next = [j];
+    for (let i = 1; i < row.length; i++) next.push(Math.min(row[i - 1] + (text[i - 1] !== said[j - 1]), row[i] + 1, next[i - 1] + 1));
+    row = next;
+    if (!cut && row.at(-1) < whole) [whole, length] = [row.at(-1), j];
+  }
+  if (said.length > text.length + 6) return { whole, length, part: Infinity, known: 0 };
+  const part = Math.min(...row);
+  return { whole, length, part, known: row.lastIndexOf(part) };
 }
 
 // {wrong: words marked, added: the word that each added word comes before, letters: places of wrong letters,

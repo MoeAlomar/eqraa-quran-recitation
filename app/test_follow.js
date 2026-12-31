@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { check, live, consonants, join, judge, pairVowels } from "./follow.js";
+import { check, forgiveStart, live, consonants, join, judge, opening, pairVowels } from "./follow.js";
 const read = name => JSON.parse(readFileSync(new URL(name, import.meta.url)));
 const word = [0, 0, 0, 1, 1, 1, 1, 2, 2], want = "بتثجحخدرز";      // made-up sounds, not Quran text
 
@@ -89,4 +89,28 @@ test("colours while reciting: a wrong word waits for the next words, or for a pa
   assert.deepEqual(now("بتثجفخدر"), [[0, true], [1, false]]);
   assert.deepEqual(now("بتثدرز"), [[0, true], [1, false], [2, true]]);                       // forgotten
   assert.deepEqual(now("بتثجفخدربتثجحخ"), [[0, true], [1, true]].concat(now("بتثجفخدربتثجحخ").slice(2)));   // corrected
+});
+
+test("the isti'adha and the basmala before the ayat are never a mistake", () => {
+  const short = "ءعذبلهمنشطنرجم", long = "ءعذبلهسمععلممنشطنرجم", basmala = "بسملهرحمنرحم";
+  for (const s of read("ayat.json")) for (const i of s.ayat.keys()) for (const before of [short, long, basmala, short + basmala]) {
+    const a = join(s.ayat.slice(i, i + 2)), said = [...before + a.want], signs = [...Array(before.length).fill(""), ...a.vowels];
+    const cut = opening(said.join(""), a.want);
+    const m = forgiveStart(check(a.want, a.word, said.slice(cut).join(""), { ...a, vowels: { want: a.vowels, said: signs.slice(cut) } }));
+    assert.deepEqual([m.words.size, m.added], [0, []], `${s.number}:${i + 1} ${before}`);
+    for (let k = 3; k < before.length; k++) assert.ok(opening(before.slice(0, k), a.want) >= k - 2, `${s.number}:${i + 1} ${k}`);
+  }
+});
+test("no sound of an ayah is taken for them", () => {
+  for (const s of read("ayat.json")) for (const i of s.ayat.keys()) {
+    const a = join(s.ayat.slice(i, i + 3));
+    for (let k = 1; k <= 40; k++) assert.equal(opening(a.want.slice(0, k), a.want), 0, `${s.number}:${i + 1} ${k}`);
+  }
+});
+test("live colours don't stop when something else is said first", () => {
+  const before = "ءعذبلهمنشطنرجم";
+  for (const s of read("ayat.json").slice(0, 8)) {
+    const a = join(s.ayat);
+    for (let k = 1; k < 30; k += 4) live(a.want, a.word, before + a.want.slice(0, k), { ...a, vowels: { want: a.vowels, said: [] } });
+  }
 });

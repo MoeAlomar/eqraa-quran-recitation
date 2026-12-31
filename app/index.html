@@ -109,7 +109,7 @@ details p { margin-top:.5rem; } details a { color:inherit; }
 
 <script src="/recorder.js"></script>
 <script type="module">
-import { check as compare, forgiveStart, join, live, pairVowels } from "./follow.js";
+import { check as compare, forgiveStart, join, live, opening, pairVowels } from "./follow.js";
 import { notes as tajweedNotes, units } from "./tajweed.js";
 const $ = id => document.getElementById(id), say = t => $("say").textContent = t;
 const digits = n => n.toLocaleString("ar-SA-u-nu-arab");
@@ -212,10 +212,11 @@ function draw() {
 }
 
 const chosen = () => { const { s, from, to } = range(); return join(s.ayat.slice(from, to + 1)); };
-// What was heard, split into consonants and their vowels
+// What was heard, split into consonants and their vowels. The isti'adha and the basmala before the ayah are left out.
 function heard({ text, when }, all) {
-  const pairs = pairVowels(text);
-  return [pairs.map(p => p[0]).join(""), { ...all, vowels: { want: all.vowels, said: pairs.map(p => p[1]) }, sounds: units(text, when) }];
+  const sounds = pairVowels(text), before = opening(sounds.map(p => p[0]).join(""), all.want), pairs = sounds.slice(before);
+  return [pairs.map(p => p[0]).join(""),
+    { ...all, vowels: { want: all.vowels, said: pairs.map(p => p[1]) }, sounds: units(text, when).slice(before) }];
 }
 // audio, or what live listening already heard -> marks for the ayat on the screen
 async function check(audio, live) {
