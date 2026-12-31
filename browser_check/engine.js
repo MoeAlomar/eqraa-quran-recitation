@@ -11,8 +11,10 @@ const WIDTH = NEW + OVERLAP;                // columns per model step
 const PHONEMES = 4, CACHES = 12;            // places in the model's list of outputs
 
 let processor, model, symbols;
+let reached = false;                        // has anything at all been downloaded since the page opened?
 
-// Download a file. A connection that is lost, or silent for `silence` ms, goes on where it stopped: up to 8 tries without 1 MB more.
+// Download a file. A connection that is lost, or silent for `silence` ms, goes on where it stopped: up to 8 tries without 1 MB more,
+// or 4 (about 7 seconds) if this page never got anything, because then the server is probably down.
 // Without the exact same file on the server (its ETag), or if the server can't send a part, it starts again. So two versions never mix.
 async function download(url, silence, wait) {
   let data = new Uint8Array(0), at = 0, size, tag, furthest = 0, tries = 0;
@@ -41,6 +43,7 @@ async function download(url, silence, wait) {
         const { done, value } = await from.read();
         if (done) break;
         alive();
+        reached = true;
         if (at + value.length > data.length) {                   // only when the length wasn't known
           const more = new Uint8Array(2 * (at + value.length));
           more.set(data.subarray(0, at));
@@ -56,7 +59,7 @@ async function download(url, silence, wait) {
       clearTimeout(timer);
       stop.abort();
       if (at === size) break;                                    // cut after the last byte
-      if (++tries >= 8) throw new Error(`Could not get ${url}`);
+      if (++tries >= (reached ? 8 : 4)) throw new Error(`Could not get ${url}`);
       // Wait 1, 2, 4, 8, then 15 seconds; a minute if the device says it is offline. When it is back, go on at once.
       const pause = navigator.onLine === false ? 60 * wait : Math.min(15, 2 ** (tries - 1)) * wait;
       await new Promise(go => {

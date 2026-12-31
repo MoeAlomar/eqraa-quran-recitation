@@ -24,6 +24,9 @@ async function serve(how, job) {
 const bytes = (n, k) => Buffer.from(Uint8Array.from({ length: n }, (_, i) => i * k + (i >> 8)));
 const A = bytes(300000, 7), B = bytes(250000, 11), C = bytes(350000, 13), same = (x, y) => assert.ok(Buffer.from(x).equals(y));
 
+test("a server that never sends anything is given up sooner", async () => {      // must be the first test: nothing has arrived yet
+  await serve(() => ({ status: 503 }), async (get, asked) => { await assert.rejects(get, /Could not get/); assert.equal(asked.length, 4); });
+});
 test("a download that is cut goes on where it stopped, and is kept", async () => {
   const cuts = { 1: { cut: 100000 }, 2: { status: 503 }, 3: { cut: 200000 } };
   await serve(n => ({ file: A, tag: '"a"', ...cuts[n] }), async (get, asked, kept, url) => {
@@ -49,6 +52,7 @@ test("it starts again if the server can't send a part, or doesn't name the versi
 test("it gives up after 8 tries that bring nothing new, and at once if there is no such file", async () => {
   await serve(() => ({ file: A, tag: '"a"', ranges: false, cut: 100000 }), async (get, asked) => { await assert.rejects(get, /Could not get/); assert.equal(asked.length, 8); });
   await serve(() => ({ status: 404 }), async (get, asked) => { await assert.rejects(get, /Could not get/); assert.equal(asked.length, 1); });
+  await serve(() => ({ status: 503 }), async (get, asked) => { await assert.rejects(get, /Could not get/); assert.equal(asked.length, 8); });   // the server was there before
   await serve(n => n < 4 ? { status: 503 } : { file: A }, async get => same(await get(), A));
 });
 test("the file still arrives if the browser won't keep it", () => serve(() => ({ file: A }), async (get, asked) => {
