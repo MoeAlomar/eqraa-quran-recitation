@@ -35,22 +35,21 @@ export function follow(want, word, said, ends = [], open = false) {
   const NONE = 0, PAIR = 1, MISSING = 2, EXTRA = 3, START = 4, BACK = 5;
   for (let j = 0; j <= m; j++) {
     const o = j * w, up = o - w;
+    // Runs for every piece of sound while reciting, so it creates nothing. The first of equal ways is kept.
     for (let i = 0; i <= n; i++) {
-      let best = -Infinity, how = NONE, before = 0;
-      const way = (x, h, b) => { if (x > best) [best, how, before] = [x, h, b]; };
-      if (i && j) way(s[up + i - 1] + (want[i - 1] === said[j - 1] ? 1 : -1), PAIR, i - 1);
-      if (i) way(s[o + i - 1] - 1, MISSING, i - 1);
-      if (j) way(s[up + i] - 1, EXTRA, i);
-      else if (late.has(i)) way(-JUMP, START, i);
+      let best = -Infinity, how = NONE, before = 0, x;
+      if (i && j && (x = s[up + i - 1] + (want[i - 1] === said[j - 1] ? 1 : -1)) > best) { best = x; how = PAIR; before = i - 1; }
+      if (i && (x = s[o + i - 1] - 1) > best) { best = x; how = MISSING; before = i - 1; }
+      if (j) { if ((x = s[up + i] - 1) > best) { best = x; how = EXTRA; before = i; } }
+      else if (late.has(i) && -JUMP > best) { best = -JUMP; how = START; before = i; }
       if (how) { s[o + i] = best; step[o + i] = how; from[o + i] = before; }
     }
     if (!j) continue;
-    const row = s.slice(o, o + w);
-    let k = n;                                       // the best place later in the ayah, so far
+    let k = n;                                       // the best place later in the ayah, so far. Never one that was itself jumped to.
     for (let f = first.length - 1, at = n; f >= 0; f--) {
       const i = first[f];
-      for (; at > i; at--) if (row[at] >= row[k]) k = at;
-      if (row[k] - JUMP > s[o + i]) { s[o + i] = row[k] - JUMP; step[o + i] = BACK; from[o + i] = k; }
+      for (; at > i; at--) if (s[o + at] >= s[o + k]) k = at;
+      if (s[o + k] - JUMP > s[o + i]) { s[o + i] = s[o + k] - JUMP; step[o + i] = BACK; from[o + i] = k; }
     }
     for (let i = 1; i <= n; i++)
       if (s[o + i - 1] - 1 > s[o + i]) { s[o + i] = s[o + i - 1] - 1; step[o + i] = MISSING; from[o + i] = i - 1; }
