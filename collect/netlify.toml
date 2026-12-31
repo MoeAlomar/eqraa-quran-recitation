@@ -1,0 +1,13 @@
+# The volunteers' page on Netlify. See README.md.
+[build]
+  command = "mkdir -p site && cp ../fast_test/record_others.html site/index.html"
+  publish = "site"
+  functions = "functions"
+[functions]
+  node_bundler = "esbuild"
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"

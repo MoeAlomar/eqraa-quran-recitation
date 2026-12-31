@@ -1,7 +1,7 @@
 // Use record_others.html the way volunteers would, on a phone-sized screen, with a fake microphone (a beeping sound).
 //     node browser_check/test_recorder.js [folder for screenshots] [address]
 // Without an address it opens the page as a file, and only saving can be tested. With the address of a running
-// collect/server.py, such as http://localhost:8000/, it also sends a recording and deletes it again.
+// collect/local.mjs, such as http://localhost:8000/, it also sends a recording and deletes it again.
 // It uses Edge. Set BROWSER_PATH to use another Chromium browser.
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
@@ -127,6 +127,18 @@ assert.deepEqual(Object.keys(all.consent.microphone_settings[0]), ["noiseSuppres
 const wav = all.files[`${clips[0].name}.wav`];
 assert.equal(wav.readUInt32LE(24), 16000);
 assert.ok(wav.length > 32000);
+
+// A long recording goes in small zips that together hold every clip once.
+const split = await page.evaluate(async () => {
+  const before = [clips, new Map(takes)];
+  clips = Array.from({ length: 7 }, (_, i) => ({ name: `clip${i}` })); takes.clear();
+  clips.forEach((c, i) => takes.set(c.name, new Uint8Array(1_200_000 + i)));
+  const all = pieces(), names = await Promise.all(all.map(async z => new TextDecoder("latin1").decode(await z.arrayBuffer()).match(/PK\x03\x04[^]{26}(consent\.json|clip\d\.wav)/g).map(m => m.slice(30))));
+  clips = before[0]; takes.clear(); before[1].forEach((v, k) => takes.set(k, v));
+  return { sizes: all.map(z => z.size), names };
+});
+assert.deepEqual(split.names, [["consent.json", "clip0.wav", "clip1.wav", "clip2.wav"], ["consent.json", "clip3.wav", "clip4.wav", "clip5.wav"], ["consent.json", "clip6.wav"]]);
+assert.ok(split.sizes.every(n => n < 4_300_000));
 
 if (server) {                                             // one set from each device
   await shot("5b-sent-ar");

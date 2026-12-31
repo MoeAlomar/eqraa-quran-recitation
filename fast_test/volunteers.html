@@ -177,7 +177,8 @@ const ONLINE = location.protocol.startsWith("http");   // opened from the server
 const GOAL = 8, MOST = 30;          // the counter runs to 8, and one person can give 30 ayat, so no voice outweighs the others
 const BOOST = {"ظ": 2, "ض": 1.5, "غ": 1.5};      // ayat with these rare letters come up this many times as often
 const boost = id => Math.max(1, ...Object.keys(BOOST).filter(c => PAGE.ayat[id].includes(c)).map(c => BOOST[c]));
-const BYTES = 24_000_000;           // one upload must stay under the server's 30 million bytes
+const BYTES = 24_000_000;           // after this much sound we thank them
+const PIECE = 4_000_000;            // sent in small zips, because the server takes at most 4.3 million bytes at once
 let counts = {};                    // recordings of each ayah so far
 let lang = "ar", sent = "", consent = null, clips = [], at = 0, live = null, busy = false, saved = true, said = null, file = null;
 
@@ -383,6 +384,26 @@ function makeFile() {
     ...clips.filter(c => takes.has(c.name)).map(c => [`${c.name}.wav`, takes.get(c.name)])];
   return file = new File([zip(inside)], `eqraa_${consent.code}.zip`, {type: "application/zip"});
 }
+// The same recording in small zips. Each has its own copy of consent.json, so the server can check each one by itself.
+function pieces() {
+  const groups = [[]];
+  let size = 0;
+  for (const c of clips.filter(c => takes.has(c.name))) {
+    const bytes = takes.get(c.name);
+    if (size && size + bytes.length > PIECE) { groups.push([]); size = 0; }
+    groups.at(-1).push([`${c.name}.wav`, bytes]); size += bytes.length;
+  }
+  const first = ["consent.json", new TextEncoder().encode(JSON.stringify(consent, null, 1) + "\n")];
+  return groups.map(g => zip([first, ...g]));
+}
+async function send() {
+  const all = pieces();
+  for (const [i, body] of all.entries()) {
+    const r = await fetch(`upload?part=${i + 1}-of-${all.length}`, {method: "POST", body, headers: {"Content-Type": "application/zip"}});
+    if (!r.ok) return r.status === 429 || r.status === 507 ? "send_later" : r.status === 409 ? "send_twice" : r.status < 500 ? "send_refused" : "send_failed";
+  }
+  return "sent";
+}
 function showSend() {
   if ($("send").hidden) return;
   $("thanks").textContent = t(sent === "sent" ? "done_sent" : ONLINE ? "done" : "done_file");
@@ -395,17 +416,13 @@ function showSend() {
   $("saved").textContent = sent ? t(sent, {f: makeFile().name}) : "";
 }
 $("share").onclick = async () => {
-  const f = makeFile();
   if (ONLINE) {
     sent = "sending"; showSend();
-    try {
-      const r = await fetch("upload", {method: "POST", body: f, headers: {"Content-Type": "application/zip"}});
-      sent = r.ok ? "sent" : r.status === 429 || r.status === 507 ? "send_later" : r.status === 409 ? "send_twice" : r.status < 500 ? "send_refused" : "send_failed";
-    } catch { sent = "send_failed"; }
+    try { sent = await send(); } catch { sent = "send_failed"; }
     saved = sent === "sent";
     if (saved) remember({sent: consent.code});
   } else {
-    const a = document.createElement("a");
+    const f = makeFile(), a = document.createElement("a");
     a.href = URL.createObjectURL(f); a.download = f.name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     saved = true; sent = "saved";
