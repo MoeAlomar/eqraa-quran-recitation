@@ -2,7 +2,8 @@
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path");
 const HTML = fs.readFileSync(path.join(__dirname, "phone.html"));
-const engine = body => `export async function load(n) { window.threads = n; } export async function listen(x) { ${body}; window.heard = [...window.heard ?? [], x.length / 16000]; return { frames: 1 }; }`;
+const engine = body => `export async function load(n) { window.threads = n; } export async function listen(x) { ${body}; window.heard = [...window.heard ?? [], x.length / 16000]; return { frames: 1 }; }
+  export const listener = () => ({ async push() { await new Promise(r => setTimeout(r, 30)); }, async end() {} });`;
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.BROWSER_PATH || undefined });
@@ -16,7 +17,7 @@ const engine = body => `export async function load(n) { window.threads = n; } ex
       return r.fulfill({ status: 404 });
     });
     page.body = body;
-    await page.goto("http://localhost/phone.html");
+    await page.goto("http://localhost/phone.html?live=3");
     return page;
   };
   const works = async () => {
@@ -25,7 +26,7 @@ const engine = body => `export async function load(n) { window.threads = n; } ex
     await page.waitForSelector("#copy:not([hidden])", { timeout: 50000 });
     assert.deepEqual(await page.evaluate(() => heard), [1, ...Array(8).fill(10), 60]);
     const text = await page.textContent("#rows");
-    assert.match(text, /10-second recitation0\.\d s.*one-minute recitation(0\.[6-9]|1\.\d) s.*Memory in use.*Threads\d.*Phone/);
+    assert.match(text, /10-second recitation0\.\d s.*one-minute recitation(0\.[6-9]|1\.\d) s.*work for each 0.52 s of sound[34]\d ms.*behind the reciter at the end\d+ ms.*Memory in use.*Threads\d.*Phone/);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "too wide");
     if (process.argv[2]) await page.screenshot({ path: process.argv[2], fullPage: true });
     await page.reload();
