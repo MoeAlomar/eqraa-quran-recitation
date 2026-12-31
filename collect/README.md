@@ -43,6 +43,20 @@ bash <(curl -fsSL https://raw.githubusercontent.com/MoeAlomar/eqraa-quran-recita
 instabox-port publish 8090
 ```
 
+### Its own address
+
+InstaBox gives the page a long address and takes no domain. [`forwarder.js`](forwarder.js), a free Cloudflare Worker, puts our domain in front:
+
+```
+phone --eqraa.website--> Worker --the InstaBox address--> server.py
+```
+
+1. Add the domain to Cloudflare on the Free plan, then set the two name servers it shows at the company that sold the domain.
+2. Workers & Pages: create a Worker, paste `forwarder.js`, and add the variable `SERVER` with the server's host name, without `https://`.
+3. In the Worker's Domains, add the domain and its `www` name. Cloudflare makes the DNS records and the certificate.
+
+When the server moves, change only `SERVER`. The link stays. Test: `node --test collect/test_forwarder.mjs`.
+
 To get the recordings: `bash ~/eqraa/collect/host.sh pack`, download `recordings.tar` from the machine's Files tab, then
 `python collect/fetch.py --tar recordings.tar` on the PC.
 
