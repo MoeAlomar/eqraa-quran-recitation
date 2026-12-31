@@ -2,7 +2,7 @@
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path");
 const HTML = fs.readFileSync(path.join(__dirname, "phone.html"));
-const engine = body => `export async function load(n) { window.threads = n; } export async function listen(x) { ${body}; window.heard = [...window.heard ?? [], x.length / 16000]; return { frames: 1 }; }
+const engine = body => `export async function load(n) { window.threads = n; return n; } export async function listen(x) { ${body}; window.heard = [...window.heard ?? [], x.length / 16000]; return { frames: 1 }; }
   export const listener = () => ({ async push() { await new Promise(r => setTimeout(r, 30)); }, async end() {} });`;
 
 (async () => {
