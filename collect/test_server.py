@@ -1,13 +1,18 @@
 import importlib
 import io
+import hashlib
 import json
 import os
 import struct
+import subprocess
+import sys
 import tarfile
 import tempfile
+import tracemalloc
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 from fastapi.testclient import TestClient
 
@@ -124,12 +129,116 @@ class Receiver(unittest.TestCase):
                 info = tarfile.TarInfo("../evil.zip"); info.size = 1
                 t.addfile(info, io.BytesIO(b"x"))
             return out.getvalue()
-        got, _ = fetch.unpack(tar(), here)
+        got, _ = fetch.unpack(io.BytesIO(tar()), here)
         self.assertEqual(set(got), {"ABCDEFGH", "BBBBBBBB"})
         self.assertEqual(sorted(p.name for p in here.iterdir()), ["ABCDEFGH.zip", "BBBBBBBB.zip"])
         self.web.delete("/recordings/ABCDEFGH")
-        fetch.unpack(tar(), here)
+        fetch.unpack(io.BytesIO(tar()), here)
         self.assertEqual([p.name for p in here.iterdir()], ["BBBBBBBB.zip"])
+
+
+class Fetch(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.top = Path(self.dir.name)
+        self.here = self.top / "here"
+        (self.here / "BBBBBBBB").mkdir(parents=True)
+        (self.here / "AAAAAAAA.zip").write_bytes(b"old")
+        (self.here / "BBBBBBBB.zip").write_bytes(b"to delete")
+        (self.here / "BBBBBBBB/clip.wav").write_bytes(b"to delete")
+        self.before = self.files()
+        self.new = {"AAAAAAAA": b"new" * 9999, "BBBBBBBB": b"sent before the deletion", "CCCCCCCC": os.urandom(3 << 20)}
+        self.after = {"AAAAAAAA.zip": self.new["AAAAAAAA"], "CCCCCCCC.zip": self.new["CCCCCCCC"]}
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def files(self):
+        return {p.relative_to(self.here).as_posix(): p.read_bytes() for p in self.here.rglob("*") if p.is_file()}
+
+    def tar(self, *more, deleted_first=True):
+        """Returns the tar, and where each file in it ends."""
+        files = [(f"./recordings/{c}.zip", data) for c, data in self.new.items()] + list(more)
+        files.insert(0 if deleted_first else len(files), ("./deleted.txt", b"BBBBBBBB\n../../x\n"))
+        out, ends = io.BytesIO(), []
+        with tarfile.open(fileobj=out, mode="w") as t:
+            for name, data in files:
+                info = tarfile.TarInfo(name); info.size = len(data)
+                t.addfile(info, io.BytesIO(data))
+                ends.append(out.tell())
+        return out.getvalue(), ends
+
+    def run_main(self, *args):
+        with mock.patch.object(sys, "argv", ["fetch.py", *map(str, args), "--to", str(self.here)]), mock.patch("builtins.print"):
+            fetch.main()
+
+    def from_file(self, data):
+        (self.top / "recordings.tar").write_bytes(data)
+        self.run_main("--tar", self.top / "recordings.tar")
+
+    def from_ssh(self, data, *args, code=0):
+        """A stand-in ssh: sends the tar and ends with this code. It keeps what --clear sends to the server."""
+        (self.top / "sent.tar").write_bytes(data)
+        (self.top / "ssh.py").write_text(
+            "import shutil, sys\nfrom pathlib import Path\ntop = Path(sys.argv[1])\n"
+            "if 'sha256sum' in sys.argv[-1]: (top / 'cleared').write_bytes(sys.stdin.buffer.read())\n"
+            f"else:\n    shutil.copyfileobj(open(top / 'sent.tar', 'rb'), sys.stdout.buffer); sys.stdout.flush(); sys.exit({code})\n")
+        real = fetch.ssh_command
+        with mock.patch.object(fetch, "ssh_command", lambda *a: [sys.executable, str(self.top / "ssh.py"), str(self.top), *real(*a)[1:]]):
+            self.run_main("someone@server", *args)
+
+    def test_both_ways_give_the_same_files(self):
+        for way in (self.from_file, self.from_ssh):
+            for first in (True, False):
+                self.tearDown(); self.setUp()
+                way(self.tar(deleted_first=first)[0])
+                self.assertEqual(self.files(), self.after)
+                self.assertEqual(sorted(p.name for p in self.here.iterdir()), sorted(self.after))      # no .part, no empty folder
+
+    def test_other_names_are_not_written(self):
+        names = ("../evil.zip", "recordings/../../evil.zip", "/evil.zip", "recordings/CCCCCCCC.zip/x", "recordings/cccccccc.zip", "recordings/.part-x", "x/recordings/DDDDDDDD.zip",
+                 "recordings\\DDDDDDDD.zip", "C:/evil.zip")
+        self.from_file(self.tar(*((n, b"x") for n in names))[0])
+        self.assertEqual(self.files(), self.after)
+        self.assertEqual(sorted(p.name for p in self.top.iterdir()), ["here", "recordings.tar"])
+
+    def test_a_cut_transfer_changes_nothing(self):
+        data, ends = self.tar()
+        cuts = {"nothing": 0, "in the first name": 100, "in a recording": ends[-1] - (1 << 20), "in the next name": ends[1] + 100, "before the end mark": ends[-1],
+                **{f"after file {i}": end for i, end in enumerate(ends)}}
+        for why, cut in cuts.items():
+            for way in (self.from_file, lambda d: self.from_ssh(d, "--clear"), lambda d: self.from_ssh(d, "--clear", code=255)):
+                with self.subTest(why), self.assertRaises((tarfile.ReadError, subprocess.CalledProcessError)):
+                    way(data[:cut])
+                self.assertEqual(self.files(), self.before, why)
+                self.assertFalse((self.here / ".part").exists())
+                self.assertFalse((self.top / "cleared").exists())
+
+    def test_ssh_that_ends_with_an_error_changes_nothing(self):
+        for data in (self.tar()[0], b""):
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.from_ssh(data, "--clear", code=255)
+            self.assertEqual(self.files(), self.before)
+            self.assertFalse((self.top / "cleared").exists())
+
+    def test_clear_names_only_what_was_copied(self):
+        self.from_ssh(self.tar()[0], "--clear")
+        self.assertEqual((self.top / "cleared").read_text(), "".join(f"{hashlib.sha256(self.new[c]).hexdigest()}  {c}.zip\n" for c in ("AAAAAAAA", "CCCCCCCC")))
+
+    def test_what_a_killed_run_left_is_removed(self):
+        (self.here / ".part").mkdir()
+        (self.here / ".part/DDDDDDDD.zip").write_bytes(b"half")
+        self.from_file(self.tar()[0])
+        self.assertEqual(self.files(), self.after)
+
+    def test_recordings_are_not_all_held_in_memory(self):
+        self.new["CCCCCCCC"] = bytes(40 << 20)
+        data = self.tar()[0]
+        for way in (self.from_file, self.from_ssh):
+            tracemalloc.start()
+            way(data)
+            self.assertLess(tracemalloc.get_traced_memory()[1], 20 << 20)
+            tracemalloc.stop()
 
 
 if __name__ == "__main__":
