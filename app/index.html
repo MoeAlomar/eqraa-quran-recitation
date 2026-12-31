@@ -217,15 +217,15 @@ function heard({ text, when }, all) {
   const pairs = pairVowels(text);
   return [pairs.map(p => p[0]).join(""), { ...all, vowels: { want: all.vowels, said: pairs.map(p => p[1]) }, sounds: units(text, when) }];
 }
-// audio -> marks for the ayat on the screen
-async function check(audio) {
-  const all = chosen(), [said, options] = heard(await listen(audio), all);
+// audio, or what live listening already heard -> marks for the ayat on the screen
+async function check(audio, live) {
+  const all = chosen(), [said, options] = heard(live || await listen(audio), all);
   const marks = forgiveStart(compare(all.want, all.word, said, options));
   return { ...marks, notes: tajweedNotes(marks.steps, all.want, all.rules, options.sounds), said };
 }
 
 // Colour the words while the reciter is still speaking. hear(samples) takes the microphone's pieces, stop() ends it.
-// The colours are a first answer. The whole recording is checked again at the end.
+// The colours are a first answer. At the end the rules read everything that was heard once more. The model doesn't listen twice.
 const PIECE = 8320, QUIET = 20, LATE = 5;       // samples per turn (0.52 s); rows of 40 ms without a new sound; seconds behind
 function liveColours(rate) {
   const all = chosen(), words = [...$("text").querySelectorAll(".w")], ear = listener(), slower = resampler(rate);
@@ -265,6 +265,16 @@ function liveColours(rate) {
       if (count >= PIECE) working ||= work();
     },
     async stop() { stopped = true; await working; ear.close(); },
+    // The rest of the sound, then everything that was heard. Null if live listening gave up: then check() listens to the recording.
+    async finish() {
+      await working;
+      if (stopped) { ear.close(); return null; }
+      stopped = true;
+      const x = new Float32Array(count);
+      let at = 0; for (const p of waiting) { x.set(p, at); at += p.length; }
+      try { await ear.push(x); return await ear.end(); }
+      catch (e) { console.error(e); return null; }
+    },
   };
 }
 window.eqraa = { check, liveColours, show: marks => { clear(); last = marks; draw(); }, get readWav() { return readWav; }, pick: (sura, from, to = from) => {     // for tests: the tests' own recordings
@@ -302,10 +312,11 @@ $("rec").onclick = async () => {
     $("rec").style.removeProperty("--voice");
     $("rec").textContent = "ابدأ التلاوة";
     say("أراجع تلاوتك…");
+    const ear = colours;
     try {
-      const ear = colours;
+      const { bytes } = await closeMic(m).catch(async e => { await ear.stop(); throw e; });     // the last sounds still arrive
       colours = null;
-      const [{ bytes }] = await Promise.all([closeMic(m), ear.stop()]), marks = await check(readWav(bytes.buffer));
+      const now = await ear.finish(), marks = await check(now ? null : readWav(bytes.buffer), now);
       document.body.classList.remove("hide");
       busy(false);
       clear();
@@ -318,7 +329,7 @@ $("rec").onclick = async () => {
       $("save").download = `eqraa_${s.number}_${from + 1}-${to + 1}.wav`;
       $("extra").hidden = false;
       say("");
-    } catch (e) { document.body.classList.remove("hide"); busy(false); clear(); wrongWith(e); }
+    } catch (e) { colours = null; document.body.classList.remove("hide"); busy(false); clear(); wrongWith(e); }
   }
   $("rec").disabled = false;
 };

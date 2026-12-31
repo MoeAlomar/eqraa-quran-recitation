@@ -4,13 +4,16 @@ const assert = require("node:assert/strict"), fs = require("node:fs"), path = re
 const ROOT = path.join(__dirname, ".."), app = f => fs.readFileSync(path.join(__dirname, f));
 const files = { "/": app("index.html"), "/follow.js": app("follow.js"), "/tajweed.js": app("tajweed.js"), "/ayat.json": app("ayat.json"),
   "/recorder.js": fs.readFileSync(path.join(ROOT, "swap_test/recorder.js")),
-  "/engine.js": "export async function load() {} export async function listen() { return { text: window.heard ?? '', frames: 1 }; } export const readWav = x => x;" +
-    "export const resampler = () => x => x; export const listener = () => ({ async push() { return { text: window.heard ?? '', still: window.still ?? 0 }; }, close() { window.earClosed = true; } });" };
+  "/engine.js": "export async function load() {} export async function listen() { window.listened = (window.listened || 0) + 1; return { text: window.heard ?? '', frames: 1 }; } export const readWav = x => x;" +
+    "export const resampler = () => x => x; export const listener = () => ({ async push() { if (window.slow) { window.slow = 0; window.broke = true; throw new Error('test'); } return { text: window.heard ?? '', still: window.still ?? 0 }; }, close() { window.earClosed = true; }," +
+    "async end() { window.earEnded = true; return { text: window.heard ?? '', frames: 1 }; } });" };
 const type = p => p.endsWith(".js") ? "text/javascript" : p.endsWith(".json") ? "application/json" : "text/html";
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: process.env.BROWSER_PATH || undefined });
+  const browser = await chromium.launch({ executablePath: process.env.BROWSER_PATH || undefined,
+    args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
   const page = await (await browser.newContext({ viewport: { width: 360, height: 760 }, deviceScaleFactor: 2 })).newPage();
+  await page.context().grantPermissions(["microphone"]);
   page.on("pageerror", e => { console.error(e); process.exitCode = 1; });
   await page.route("**/*", r => {
     const p = new URL(r.request().url()).pathname, font = p.startsWith("/fonts/") && path.join(ROOT, "fast_test", p);
@@ -90,6 +93,26 @@ const type = p => p.endsWith(".js") ? "text/javascript" : p.endsWith(".json") ? 
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "too wide");
   await page.click("#next");
   assert.ok(await page.isHidden("#why"));
+  // With the button and the browser's pretend microphone: at the end the model doesn't listen to the recording again.
+  const button = () => page.evaluate(() => document.getElementById("rec").textContent);
+  const record = async late => {
+    await page.evaluate(() => { eqraa.pick(112, 1); window.listened = 0; window.earEnded = window.earClosed = false; });
+    await page.click("#rec");
+    await page.waitForFunction(() => document.getElementById("say").textContent === "اتلُ الآن.");
+    if (late) await page.evaluate(() => { window.slow = 1; });
+    await page.waitForTimeout(late ? 900 : 700);
+    await page.click("#rec");
+    await page.waitForFunction(() => document.getElementById("rec").textContent === "ابدأ التلاوة" && !document.getElementById("extra").hidden);
+    return page.evaluate(() => ({ listened: window.listened, ended: window.earEnded, closed: window.earClosed, broke: !!window.broke }));
+  };
+  await page.setChecked("#tajweed", false);
+  await page.evaluate(h => { window.heard = h; window.still = 0; }, flat);
+  assert.equal(await button(), "ابدأ التلاوة");
+  assert.deepEqual(await record(false), { listened: 0, ended: true, closed: false, broke: false });
+  assert.equal(await page.textContent("#result"), "لم ألحظ خطأ.");
+  // If live listening breaks, the recording is checked instead.
+  assert.deepEqual(await record(true), { listened: 1, ended: false, closed: true, broke: true });
+  assert.equal(await page.textContent("#result"), "لم ألحظ خطأ.");
   await browser.close();
   console.log(process.exitCode ? "failed" : "ok");
 })().catch(e => { console.error(e); process.exit(1); });
