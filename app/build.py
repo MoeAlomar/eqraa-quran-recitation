@@ -46,6 +46,9 @@ def place(text, sounds, count):
 
 def main():
     from quran_transcript import Aya, quran_phonetizer
+    basmala = "".join(c for c, _ in pair_vowels(quran_phonetizer(Aya(1, 1).get().uthmani, MOSHAF).phonemes.replace(" ", "")))
+    if f'BASMALA = "{basmala}"' not in (HERE / "follow.js").read_text(encoding="utf-8"):
+        raise ValueError("follow.js has other sounds for the basmala")
     both = {(e["sura"], e["aya"]): e for e in json.loads((ROOT / "exceptions.json").read_text(encoding="utf-8"))}
     suras = []
     for sura in range(FIRST, LAST + 1):
