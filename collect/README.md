@@ -19,13 +19,9 @@ We use a bucket and not a dataset, because a dataset keeps old versions. A file 
 
 1. On Hugging Face, create a **private** bucket, and a fine-grained access token that can write to that bucket only.
 2. In the Netlify project, set `HF_BUCKET` (`name/bucket`) and `HF_TOKEN` (as a secret). The key never goes in the code.
-3. From a computer that is signed in to Netlify, in a fresh clone of this project, so that nothing private can be uploaded:
+3. Link the project to this repository, with `main` as the production branch.
 
-```
-npx netlify-cli deploy --build --prod
-```
-
-The free plan gives 300 credits a month, and each `--prod` deploy costs 15. So we deploy by hand, not at every push. Without `--prod` it is a free preview.
+Every push to `main` that changes the page or the receiver then goes online by itself. The free plan gives 300 credits a month and each such deploy costs 15, so `netlify.toml` skips all other pushes.
 
 ## Get the recordings
 
