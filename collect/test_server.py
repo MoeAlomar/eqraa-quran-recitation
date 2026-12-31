@@ -1,3 +1,4 @@
+import contextlib
 import importlib
 import io
 import json
@@ -9,9 +10,11 @@ import tempfile
 import unittest
 import unittest.mock
 import zipfile
+from asyncio import Event, create_task, gather, run, sleep, wait_for
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+from starlette.requests import ClientDisconnect
 
 import fetch
 
@@ -98,6 +101,53 @@ class Receiver(unittest.TestCase):
         self.assertEqual(self.send(self.zip()), 507)
         self.s.MAX_ALL = 10**9
         self.assertEqual([self.send(b"x") for _ in range(29)][-1], 429)
+
+    async def stop_midway(self, gone):
+        """An upload that stops after its first bytes, until the phone is gone. Returns the answer, or None when there was none."""
+        messages, sent = [{"type": "http.request", "body": b"PK", "more_body": True}], []
+
+        async def receive():
+            if messages:
+                return messages.pop()
+            await gone.wait()
+            return {"type": "http.disconnect"}
+
+        async def send(message):
+            sent.append(message)
+        with contextlib.suppress(ClientDisconnect):
+            await self.s.app({"type": "http", "method": "POST", "path": "/upload", "query_string": b"", "headers": [], "client": ("phone", 1)}, receive, send)
+        return sent[0]["status"] if sent else None
+
+    def test_many_uploads_at_once(self):
+        self.s.PER_HOUR["upload"] = 3
+        self.s.AT_ONCE = 2
+
+        async def crowd():
+            gone = Event()
+            two = [create_task(self.stop_midway(gone)) for _ in range(2)]
+            await sleep(.1)
+            parts = len(self.stored())
+            more = [await self.stop_midway(gone) for _ in range(5)]
+            gone.set()
+            await gather(*two)
+            return parts, more
+        self.assertEqual(run(wait_for(crowd(), 9)), (2, [429] * 5))         # the page then says: too many people are sending now, press Send again later
+        self.assertEqual((self.stored(), self.s.uploading), ([], 0))          # phones that left leave nothing, and make room
+        self.assertEqual([len(times) for times in self.s.seen.values()], [2])      # the refused ones don't count for the hour
+        self.assertEqual(self.send(self.zip()), 201)
+
+    def test_an_upload_that_stops_arriving_makes_room(self):
+        self.s.STALLED = .1
+
+        async def alone():
+            return await self.stop_midway(Event())
+        self.assertEqual(run(wait_for(alone(), 9)), 503)           # the page then says: check your connection, then press Send again
+        self.assertEqual((self.stored(), self.s.uploading), ([], 0))
+
+    def test_uploads_at_once_fit_on_the_disk_and_leave_room_for_visitors(self):
+        self.assertLess(self.s.AT_ONCE * self.s.MAX_FILE, self.s.KEEP_FREE)
+        connections = (Path(__file__).parent / "Dockerfile").read_text().split('"--limit-concurrency", "')[1].split('"')[0]
+        self.assertGreater(int(connections), 2 * self.s.AT_ONCE)
 
     def test_delete(self):
         self.send(self.zip())

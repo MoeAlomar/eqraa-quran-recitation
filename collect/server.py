@@ -13,6 +13,7 @@ import struct
 import tempfile
 import time
 import zipfile
+from asyncio import get_running_loop, timeout
 from collections import Counter, defaultdict, deque
 from pathlib import Path
 
@@ -24,6 +25,8 @@ DATA = Path(os.environ.get("DATA_FOLDER", "data"))
 MAX_FILE = 30_000_000            # bytes in one upload, under the 32 MiB that InstaBox allows. 8 clips of 20 seconds are about 5 million.
 MAX_ALL = int(os.environ.get("MAX_ALL", 20_000_000_000))        # bytes in the whole folder. After that, uploads stop.
 KEEP_FREE = 2_000_000_000        # the server itself needs some room
+AT_ONCE = 40                     # uploads at the same time. All of them at their biggest still fit in KEEP_FREE.
+STALLED = 120                    # seconds without a single byte before we give up on an upload. A slow phone keeps sending, so it may take as long as it needs.
 PER_HOUR = {"upload": int(os.environ.get("UPLOADS_PER_HOUR", 30)), "delete": 20}   # for one internet address. Phones often share one, so not too low.
 SECONDS = (0.3, 60)              # shortest and longest clip
 CODE = re.compile(r"[A-HJ-NP-Z2-9]{8}")
@@ -40,6 +43,7 @@ SMALL = gzip.compress(PAGE)                                      # made once, wh
 TAG = f'"{hashlib.sha256(PAGE).hexdigest()[:20]}"'               # changes only when the page does
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 seen = defaultdict(deque)        # times of recent requests. Only in memory: internet addresses are never saved.
+uploading = 0                    # how many uploads are arriving now
 
 
 def limit(request, what):
@@ -162,18 +166,27 @@ def page(request: Request):
 
 @app.post("/upload", status_code=201)
 async def upload(request: Request):
+    global uploading
+    if uploading >= AT_ONCE:         # before limit(), so this try isn't counted. The page says to press Send again later.
+        raise HTTPException(429, "Too many people are sending now. Try again later.")
     limit(request, "upload")
     if sum(f.stat().st_size for f in folder().iterdir()) > MAX_ALL or shutil.disk_usage(DATA).free < KEEP_FREE:
         raise HTTPException(507, "There is no room left.")
     fd, temp = tempfile.mkstemp(prefix=".part-", dir=folder())   # only its owner can read it
+    uploading += 1
     try:
         size = 0
         with os.fdopen(fd, "wb") as f:
-            async for part in request.stream():
-                size += len(part)
-                if size > MAX_FILE:
-                    raise HTTPException(413, "The file is too big.")
-                f.write(part)
+            try:
+                async with timeout(STALLED) as wait:
+                    async for part in request.stream():
+                        wait.reschedule(get_running_loop().time() + STALLED)
+                        size += len(part)
+                        if size > MAX_FILE:
+                            raise HTTPException(413, "The file is too big.")
+                        f.write(part)
+            except TimeoutError as e:        # 503, because the page then says to check the connection and press Send again
+                raise HTTPException(503, "The upload stopped arriving.") from e
             f.flush()
             os.fsync(f.fileno())
         try:
@@ -192,6 +205,7 @@ async def upload(request: Request):
         add_code("devices.txt", f"{device}:{code}")
         return {"received": True}
     finally:
+        uploading -= 1
         Path(temp).unlink(missing_ok=True)
 
 
