@@ -3,6 +3,8 @@
 There is no way to list or download recordings over the web. The owner gets them with fetch.py, over SSH.
 Run it with docker compose, see README.md.
 """
+import gzip
+import hashlib
 import json
 import os
 import re
@@ -11,17 +13,20 @@ import struct
 import tempfile
 import time
 import zipfile
+from asyncio import get_running_loop, timeout
 from collections import Counter, defaultdict, deque
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import Response
 
 FAST = Path(os.environ.get("PAGE_FOLDER", Path(__file__).resolve().parent.parent / "fast_test"))
 DATA = Path(os.environ.get("DATA_FOLDER", "data"))
 MAX_FILE = 30_000_000            # bytes in one upload, under the 32 MiB that InstaBox allows. 8 clips of 20 seconds are about 5 million.
 MAX_ALL = int(os.environ.get("MAX_ALL", 20_000_000_000))        # bytes in the whole folder. After that, uploads stop.
 KEEP_FREE = 2_000_000_000        # the server itself needs some room
+AT_ONCE = 40                     # uploads at the same time. All of them at their biggest still fit in KEEP_FREE.
+STALLED = 120                    # seconds without a single byte before we give up on an upload. A slow phone keeps sending, so it may take as long as it needs.
 PER_HOUR = {"upload": int(os.environ.get("UPLOADS_PER_HOUR", 30)), "delete": 20}   # for one internet address. Phones often share one, so not too low.
 SECONDS = (0.3, 60)              # shortest and longest clip
 CODE = re.compile(r"[A-HJ-NP-Z2-9]{8}")
@@ -33,8 +38,12 @@ PLAN = json.loads((FAST / "volunteer_ayat.json").read_text(encoding="utf-8"))
 TRAIN = {f"{sura:03}{aya:03}" for sura, aya in PLAN["train"]}
 MOST = 30                                                        # ayat from one person, the same as on the page
 AYAT = {"train": TRAIN, "test": TRAIN | set(PLAN["test"])}       # what each kind of voice may read
+PAGE = (FAST / "record_others.html").read_bytes()
+SMALL = gzip.compress(PAGE)                                      # made once, when the server starts. An update restarts it.
+TAG = f'"{hashlib.sha256(PAGE).hexdigest()[:20]}"'               # changes only when the page does
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 seen = defaultdict(deque)        # times of recent requests. Only in memory: internet addresses are never saved.
+uploading = 0                    # how many uploads are arriving now
 
 
 def limit(request, what):
@@ -136,25 +145,48 @@ def show_counts():
     return Response(json.dumps(counts()), media_type="application/json", headers={"Cache-Control": "no-store"})
 
 
+def takes_gzip(accepted):
+    """Reads Accept-Encoding: "gzip;q=0" means no gzip, and "*" stands for every kind that isn't named."""
+    kinds = dict(kind.partition(";")[::2] for kind in re.sub(r"\s", "", accepted.lower()).split(","))
+    return not re.fullmatch(r"q=0(\.0*)?", kinds.get("gzip", kinds.get("*", "q=0")))
+
+
 @app.get("/")
-def page():
-    return FileResponse(FAST / "record_others.html", media_type="text/html", headers={"Cache-Control": "no-cache"})
+def page(request: Request):
+    """The browser asks each time if the page changed (no-cache), and gets it again only if it did."""
+    sent = {name: ",".join(request.headers.getlist(name)) for name in ("if-none-match", "accept-encoding")}
+    # W/ means the same page, not the same bytes: one tag for both forms.
+    headers = {"Cache-Control": "no-cache", "ETag": f"W/{TAG}", "Vary": "Accept-Encoding"}
+    if TAG in sent["if-none-match"] or sent["if-none-match"].strip() == "*":
+        return Response(status_code=304, headers=headers)
+    if takes_gzip(sent["accept-encoding"]):
+        return Response(SMALL, media_type="text/html", headers={**headers, "Content-Encoding": "gzip"})
+    return Response(PAGE, media_type="text/html", headers=headers)
 
 
 @app.post("/upload", status_code=201)
 async def upload(request: Request):
+    global uploading
+    if uploading >= AT_ONCE:         # before limit(), so this try isn't counted. The page says to press Send again later.
+        raise HTTPException(429, "Too many people are sending now. Try again later.")
     limit(request, "upload")
     if sum(f.stat().st_size for f in folder().iterdir()) > MAX_ALL or shutil.disk_usage(DATA).free < KEEP_FREE:
         raise HTTPException(507, "There is no room left.")
     fd, temp = tempfile.mkstemp(prefix=".part-", dir=folder())   # only its owner can read it
+    uploading += 1
     try:
         size = 0
         with os.fdopen(fd, "wb") as f:
-            async for part in request.stream():
-                size += len(part)
-                if size > MAX_FILE:
-                    raise HTTPException(413, "The file is too big.")
-                f.write(part)
+            try:
+                async with timeout(STALLED) as wait:
+                    async for part in request.stream():
+                        wait.reschedule(get_running_loop().time() + STALLED)
+                        size += len(part)
+                        if size > MAX_FILE:
+                            raise HTTPException(413, "The file is too big.")
+                        f.write(part)
+            except TimeoutError as e:        # 503, because the page then says to check the connection and press Send again
+                raise HTTPException(503, "The upload stopped arriving.") from e
             f.flush()
             os.fsync(f.fileno())
         try:
@@ -173,6 +205,7 @@ async def upload(request: Request):
         add_code("devices.txt", f"{device}:{code}")
         return {"received": True}
     finally:
+        uploading -= 1
         Path(temp).unlink(missing_ok=True)
 
 

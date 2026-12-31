@@ -27,12 +27,14 @@ On Windows you can double-click `app\start.cmd`.
 ## Put it online
 
 `app/host.sh` gets the app and the model on a Linux server and serves them on port 8080 (`app/Caddyfile`). The command is at its top.
-The server only hands out files; recordings never reach it. A first visit downloads about 133 MB.
+The server only hands out files; recordings never reach it. A first visit downloads about 133 MB. If the connection is lost, the download goes on where it stopped.
 
 - `follow.js`: the rules, checked against the Python ones with `cases.json` and `verse_cases.json`
   (`build.py --cases`). `node --test app/test_follow.js`
 - `node app/test_page.cjs` tests the page with a stand-in for the model.
 - `build.py` writes `ayat.json`: the text, unchanged, and its consonants and vowels.
+- Browsers keep the runtime for a year, so its version is in its address. `node --test browser_check/test_runtime.js` names each file
+  to change with it.
 
 ## Test Eqraa against Manar
 

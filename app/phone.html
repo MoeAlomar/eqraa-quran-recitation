@@ -15,8 +15,8 @@ td { padding:.6rem .7rem; border-bottom:1px solid #d5dcec; } td:last-child { fon
 .small { font-size:.9rem; }
 </style>
 <script type="importmap">{"imports": {
-  "@litertjs/core": "/node_modules/@litertjs/core/dist/index.js",
-  "@litertjs/wasm-utils": "/node_modules/@litertjs/wasm-utils/dist/index.js"}}</script>
+  "@litertjs/core": "/litertjs-2.6.0/core/dist/index.js",
+  "@litertjs/wasm-utils": "/litertjs-2.6.0/wasm-utils/dist/index.js"}}</script>
 </head>
 <body>
 <h1>How fast is Eqraa on this phone?</h1>
@@ -74,11 +74,11 @@ $("go").onclick = async () => {
   let lock;
   try { lock = await navigator.wakeLock?.request("screen"); } catch {}
   try {
-    const threads = crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;     // as in the app
+    const wanted = crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;     // as in the app
     if (died) row("Before this", `stopped while ${died}`);
     say("Getting the model ready…"); step("loading the model");
     const start = performance.now();
-    await load(threads); await listen(new Float32Array(16000));
+    const threads = await load(wanted); await listen(new Float32Array(16000));
     row("Ready after", seconds(performance.now() - start));
     say("Checking a 10-second recitation, 8 times…"); step("checking a 10-second recitation");
     const times = [];

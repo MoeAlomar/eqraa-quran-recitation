@@ -10,8 +10,8 @@
   td:last-child { font-size:1.3rem; } .notice { border:1px solid #8886; border-radius:.5rem; padding:.2rem 1rem; }
 </style>
 <script type="importmap">{"imports": {
-  "@litertjs/core": "/node_modules/@litertjs/core/dist/index.js",
-  "@litertjs/wasm-utils": "/node_modules/@litertjs/wasm-utils/dist/index.js"}}</script>
+  "@litertjs/core": "/litertjs-2.6.0/core/dist/index.js",
+  "@litertjs/wasm-utils": "/litertjs-2.6.0/wasm-utils/dist/index.js"}}</script>
 </head>
 <body>
 <h1>Does the model run in this browser?</h1>
@@ -28,7 +28,7 @@
 <script type="module">
 import { load, listen, readWav } from "./engine.js";
 const $ = id => document.getElementById(id), say = t => $("status").textContent = t;
-const threads = Number(new URLSearchParams(location.search).get("threads") || 1);
+let threads = Number(new URLSearchParams(location.search).get("threads") || 1);
 window.results = new Map();                   // clip -> result, read by measure.js
 
 // From here on the browser itself refuses every request this page might make.
@@ -40,7 +40,7 @@ function lockNetwork() {
 }
 try {
   const start = performance.now();
-  await load(threads);
+  threads = await load(threads);      // fewer, if the browser refuses several
   await listen(new Float32Array(16000));      // the first run is slower, so do it now
   window.loadMs = performance.now() - start;
   lockNetwork();

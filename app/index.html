@@ -68,10 +68,11 @@ details p { margin-top:.5rem; } details a { color:inherit; }
 @media (prefers-reduced-motion:reduce) { #rec { transition:none; } }
 </style>
 <script type="importmap">{"imports": {
-  "@litertjs/core": "/node_modules/@litertjs/core/dist/index.js",
-  "@litertjs/wasm-utils": "/node_modules/@litertjs/wasm-utils/dist/index.js"}}</script>
+  "@litertjs/core": "/litertjs-2.6.0/core/dist/index.js",
+  "@litertjs/wasm-utils": "/litertjs-2.6.0/wasm-utils/dist/index.js"}}</script>
 <link rel="modulepreload" href="./follow.js">
 <link rel="modulepreload" href="./tajweed.js">
+<link rel="modulepreload" href="/engine.js">
 </head>
 <body>
 <header><div class="in">
@@ -287,6 +288,12 @@ const wrongWith = e => say(problems[e.code] || problems[e.name] || `حدث خط�
 function busy(on) {
   for (const id of ["sura", "from", "to", "back", "next"]) $(id).disabled = on;
 }
+// The button glows with the voice. Drawing that costs time, so it stops while a long sura has the button off the screen (40px: room for the glow).
+let seen = true;
+new IntersectionObserver(changes => {
+  seen = changes.at(-1).isIntersecting;
+  if (!seen) $("rec").style.removeProperty("--voice");
+}, { rootMargin: "40px" }).observe($("rec"));
 $("rec").onclick = async () => {
   $("rec").disabled = true;
   if (!mic) {
@@ -296,7 +303,7 @@ $("rec").onclick = async () => {
       say("انتظر لحظة…");
       const early = [];                       // sound that arrives before openMic is done
       mic = await openMic(x => {
-        $("rec").style.setProperty("--voice", Math.min(1, 6 * Math.sqrt(x.reduce((a, b) => a + b * b, 0) / x.length)));
+        if (mic && seen) $("rec").style.setProperty("--voice", Math.min(1, 6 * Math.sqrt(x.reduce((a, b) => a + b * b, 0) / x.length)));
         if (colours) colours.hear(x); else early.push(x);
       });
       colours = liveColours(mic.ctx.sampleRate);

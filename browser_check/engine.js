@@ -9,30 +9,104 @@ const COLUMNS = 55, BANDS = 80;             // what the spectrogram step returns
 const FIRST = 49, NEW = 52, OVERLAP = 5;    // columns: in the first model step; new in later ones; repeated
 const WIDTH = NEW + OVERLAP;                // columns per model step
 const PHONEMES = 4, CACHES = 12;            // places in the model's list of outputs
+const RUNTIME = "/litertjs-2.6.0/core/wasm/";
 
 let processor, model, symbols;
+let reached = false;                        // has anything at all been downloaded since the page opened?
 
-// Keep the big files in the browser, so the next visit doesn't download them.
-async function getFile(url) {
-  const store = await caches.open("eqraa-model-6fe7b3ad");
-  let r = await store.match(url);
-  if (!r) {
-    r = await fetch(url);
-    if (!r.ok) throw new Error(`Could not get ${url}`);
-    await store.put(url, r.clone());
+// Download a file. A connection that is lost, or silent for `silence` ms, goes on where it stopped: up to 8 tries without 1 MB more,
+// or 4 (about 7 seconds) if this page never got anything, because then the server is probably down.
+// Without the exact same file on the server (its ETag), or if the server can't send a part, it starts again. So two versions never mix.
+async function download(url, silence, wait) {
+  let data = new Uint8Array(0), at = 0, size, tag, furthest = 0, tries = 0;
+  while (at !== size) {
+    const stop = new AbortController();
+    let timer;
+    const alive = () => { clearTimeout(timer); timer = setTimeout(() => stop.abort(), silence); };
+    try {
+      alive();
+      if (!tag) at = 0;
+      const r = await fetch(url, { signal: stop.signal, headers: at ? { Range: `bytes=${at}-`, "If-Range": tag } : {} });
+      const goesOn = r.status === 206 && r.headers.get("etag") === tag && r.headers.get("content-range") === `bytes ${at}-${size - 1}/${size}`;
+      if (r.status !== 200 && !goesOn) {
+        if (r.ok || r.status === 416) tag = null;                // a part that doesn't fit ours: start again
+        else if (r.status < 500 && r.status !== 408 && r.status !== 429) tries = Infinity;       // e.g. no such file: trying again won't help
+        throw new Error(r.status);
+      }
+      if (!goesOn) {
+        const packed = r.headers.get("content-encoding"), length = r.headers.get("content-length");      // packed: the length is another one
+        at = 0;
+        size = packed || !length ? undefined : +length;
+        tag = size && /^"/.test(r.headers.get("etag")) ? r.headers.get("etag") : null;                   // not a weak one (W/)
+        if (size > data.length) data = new Uint8Array(size);
+      }
+      for (const from = r.body.getReader(); ;) {
+        const { done, value } = await from.read();
+        if (done) break;
+        alive();
+        reached = true;
+        if (at + value.length > data.length) {                   // only when the length wasn't known
+          const more = new Uint8Array(2 * (at + value.length));
+          more.set(data.subarray(0, at));
+          data = more;
+        }
+        data.set(value, at);
+        at += value.length;
+        if (at >= furthest + (1 << 20)) { furthest = at; tries = 0; }
+      }
+      size ??= at;
+      if (at !== size) throw new Error("cut");
+    } catch {
+      clearTimeout(timer);
+      stop.abort();
+      if (at === size) break;                                    // cut after the last byte
+      if (++tries >= (reached ? 8 : 4)) throw new Error(`Could not get ${url}`);
+      // Wait 1, 2, 4, 8, then 15 seconds; a minute if the device says it is offline. When it is back, go on at once.
+      const pause = navigator.onLine === false ? 60 * wait : Math.min(15, 2 ** (tries - 1)) * wait;
+      await new Promise(go => {
+        const end = () => { clearTimeout(timer); globalThis.removeEventListener?.("online", end); go(); };
+        timer = setTimeout(end, pause);
+        globalThis.addEventListener?.("online", end);
+      });
+    }
+    clearTimeout(timer);
   }
-  return new Uint8Array(await r.arrayBuffer());
+  return data.subarray(0, at);
 }
 
+// Keep the big files in the browser, so the next visit doesn't download them. If the browser won't keep them, the page still works.
+export async function getFile(url, silence = 20000, wait = 1000) {
+  let store;
+  try {
+    store = await caches.open("eqraa-model-6fe7b3ad");
+    const old = await store.match(url);
+    if (old) return new Uint8Array(await old.arrayBuffer());
+  } catch {}
+  const data = await download(url, silence, wait);
+  // Hand it over in small pieces, because Response(data) would copy it all in memory. Some browsers may only accept that one.
+  let n = 0;
+  const pieces = new ReadableStream({ pull(to) { if (n < data.length) to.enqueue(data.subarray(n, n += 1 << 20)); else to.close(); } });
+  await store?.put(url, new Response(pieces)).catch(e => e.name === "QuotaExceededError" || store.put(url, new Response(data))).catch(() => {});
+  return data;
+}
+
+// Returns how many threads are really used.
 export async function load(threads) {
   if (threads > 1 && !crossOriginIsolated) throw new Error("This server does not allow threads.");
   const names = ["vocab.json", "fastconformer_streaming_processor_f32.tflite", "fastconformer_streaming_int8.tflite"];
+  // The runtime would first ask for the graphics chip and wait for it, though our model never uses it. So hide it.
+  Object.defineProperty(navigator, "gpu", { value: undefined, configurable: true });
   const [files] = await Promise.all([
     Promise.all(names.map(n => getFile(`/model/${n}`))),
-    loadLiteRt("/node_modules/@litertjs/core/wasm/", { threads: threads > 1 })]);
+    loadLiteRt(RUNTIME, { threads: threads > 1 }).catch(e => {
+      if (threads === 1) throw e;
+      threads = 1;                          // the runtime refuses several threads in some browsers, such as older iPhones
+      return loadLiteRt(RUNTIME, { threads: false });
+    })]);
   symbols = symbolsInOrder(JSON.parse(new TextDecoder().decode(files[0])));
   processor = await loadAndCompile(files[1], { accelerator: "wasm", cpuOptions: { numThreads: 1 } });
   model = await loadAndCompile(files[2], { accelerator: "wasm", cpuOptions: { numThreads: threads } });
+  return threads;
 }
 
 export function symbolsInOrder(vocab) {
@@ -85,25 +159,33 @@ export function dropEos(row) {
 }
 
 // Listen while someone is still speaking. push(samples) and end() must be awaited one at a time. Both return
-// {scores, frames, text}, with one row of scores per 40 ms, for everything that could be heard so far.
+// {scores, frames, text, when, still}, with one row of scores per 40 ms, for everything that could be heard so far.
+// `scores` is put together only when it is read, because live listening never needs it.
 export function listener() {
   const zeros = d => new Tensor(d.dtype === "int32" ? new Int32Array(d.shape.reduce((a, b) => a * b))
     : new Float32Array(d.shape.reduce((a, b) => a * b)), Array.from(d.shape));
   let caches = model.getInputDetails().slice(1).map(zeros);   // the model's memory, empty at first
   let waiting = new Float32Array(0), total = 0, pieces = 0, next = 0;   // next: the first column of the next model step
-  const mel = [], rows = [];
+  const mel = [], rows = [], best = [];       // best: the number of the strongest symbol in each row
   async function step() {
     const s = next, x = new Float32Array(BANDS * WIDTH), before = s ? 0 : WIDTH - FIRST;
     for (let t = before; t < WIDTH && s + t - before < mel.length; t++)
       for (let b = 0; b < BANDS; b++) x[b * WIDTH + t] = mel[s + t - before][b];
     const out = await run(model, [new Tensor(x, [1, BANDS, WIDTH]), ...caches]);
     const scores = await out[PHONEMES].data(), size = out[PHONEMES].type.layout.dimensions[2];
-    for (let t = 0; t < scores.length; t += size) rows.push(dropEos(scores.slice(t, t + size)));
+    for (let t = 0; t < scores.length; t += size) {
+      const row = dropEos(scores.slice(t, t + size));
+      rows.push(row); best.push(top(row));
+    }
     caches = out.slice(CACHES);
     out.slice(0, CACHES).forEach(t => t.delete());
     next = s ? s + NEW : FIRST - OVERLAP;
+    mel.fill(null, s, next);                  // no later step needs these columns
   }
-  const result = () => ({ scores: Float32Array.from(rows.flat()), frames: rows.length, text: transcript(rows), when: when(rows), still: still(rows) });
+  const result = (n = rows.length) => {       // the first n rows. Nothing in it changes when more sound comes
+    const b = best.slice(0, n);
+    return { get scores() { return Float32Array.from(rows.slice(0, n).flat()); }, frames: n, text: textOf(b), when: whenOf(b), still: stillOf(b) };
+  };
   return {
     async push(audio) {
       const all = new Float32Array(waiting.length + audio.length);
@@ -111,9 +193,10 @@ export function listener() {
       waiting = all; total += audio.length;
       while (waiting.length >= PIECE) {
         mel.push(...await spectrogram(waiting.subarray(0, PIECE), pieces++, false));
-        waiting = waiting.slice(STEP);
+        waiting = waiting.subarray(STEP);       // not a copy, or a long recording is copied once for each of its pieces
         while (next + (next ? WIDTH : FIRST) <= mel.length) await step();
       }
+      waiting = waiting.slice();                // so the sound before it can be freed
       return result();
     },
     async end() {
@@ -122,8 +205,7 @@ export function listener() {
       while (next < mel.length) await step();
       caches.forEach(t => t.delete());
       // The last step is padded. Keep only the rows that cover real sound.
-      rows.length = Math.floor((Math.floor(mel.length / 2) + 1) / 2) + 1;
-      return result();
+      return result(Math.floor((Math.floor(mel.length / 2) + 1) / 2) + 1);
     },
     close() { caches.forEach(t => t.delete()); },     // instead of end(), when the rest isn't needed
   };
@@ -138,10 +220,11 @@ export async function listen(audio) {
 
 const top = r => r.indexOf(Math.max(...r));
 // How many rows at the end brought no new sound (40 ms each).
-export function still(rows) {
-  let k = rows.length;
-  while (k && (!top(rows[k - 1]) || (k > 1 && top(rows[k - 1]) === top(rows[k - 2])))) k--;
-  return rows.length - k;
+export const still = rows => stillOf(rows.map(top));
+function stillOf(best) {
+  let k = best.length;
+  while (k && (!best[k - 1] || (k > 1 && best[k - 1] === best[k - 2]))) k--;
+  return best.length - k;
 }
 
 // The microphone's speed -> 16,000 samples per second, piece by piece. Returns a function: samples -> samples.
@@ -174,8 +257,9 @@ export function resampler(rate, to = 16000) {
 }
 
 // For every sign of the transcript: the first and the last row where it was heard.
-export function when(rows, names = symbols) {
-  const best = rows.map(top), out = [];
+export const when = (rows, names) => whenOf(rows.map(top), names);
+function whenOf(best, names = symbols) {
+  const out = [];
   best.forEach((k, t) => {
     if (k && k !== best[t - 1]) for (const _ of names[k]) out.push([t, t]);
     else if (k) for (let i = 1; i <= [...names[k]].length; i++) out.at(-i)[1] = t;
@@ -183,7 +267,7 @@ export function when(rows, names = symbols) {
   return out;
 }
 
-export function transcript(rows, names = symbols) {
-  const best = rows.map(top);
+export const transcript = (rows, names) => textOf(rows.map(top), names);
+function textOf(best, names = symbols) {
   return best.map((k, t) => k && k !== best[t - 1] ? names[k] : "").join("");
 }
