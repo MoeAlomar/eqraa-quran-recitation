@@ -27,6 +27,8 @@ async function getFile(url) {
 export async function load(threads) {
   if (threads > 1 && !crossOriginIsolated) throw new Error("This server does not allow threads.");
   const names = ["vocab.json", "fastconformer_streaming_processor_f32.tflite", "fastconformer_streaming_int8.tflite"];
+  // The runtime would first ask for the graphics chip and wait for it, though our model never uses it. So hide it.
+  Object.defineProperty(navigator, "gpu", { value: undefined, configurable: true });
   const [files] = await Promise.all([
     Promise.all(names.map(n => getFile(`/model/${n}`))),
     loadLiteRt("/litertjs-2.6.0/core/wasm/", { threads: threads > 1 })]);

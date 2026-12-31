@@ -20,3 +20,17 @@ test("Caddy's rule for all files doesn't undo the one for the runtime", () => {
   assert.match(last, /-Server/);
   assert.doesNotMatch(last, /Cache-Control/);
 });
+test("the runtime doesn't look for a graphics chip, because the model runs on the processor", async () => {
+  const module = code => `data:text/javascript,${encodeURIComponent(code)}`;
+  const runtime = `export class Tensor {}
+    export const seen = [];
+    export async function loadLiteRt() { seen.push(navigator.gpu); }
+    export async function loadAndCompile(file, { accelerator }) { seen.push(accelerator); }`;
+  Object.defineProperty(Object.getPrototypeOf(navigator), "gpu", { get: () => "a chip", configurable: true });
+  globalThis.caches = { open: async () => ({ match: async () => new Response('{"phonemes":{"[PAD]":0,"[EOS]":1}}') }) };
+  try {
+    const { load } = await import(module(read("engine.js").replace("@litertjs/core", module(runtime))));
+    await load(1);
+    assert.deepEqual((await import(module(runtime))).seen, [undefined, "wasm", "wasm"]);
+  } finally { delete globalThis.caches; delete navigator.gpu; delete Object.getPrototypeOf(navigator).gpu; }
+});
