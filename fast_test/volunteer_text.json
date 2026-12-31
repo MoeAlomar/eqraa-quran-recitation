@@ -1,5 +1,5 @@
 {
- "version": "12",
+ "version": "13",
  "arabic_checked": true,
  "contact": "",
  "title": {"en": "Lend your recitation", "ar": "ساعدنا بتلاوتك"},
@@ -37,7 +37,7 @@
            "ar": "اختر مكانًا هادئًا. وإذا كان في سماعتك أو حاسوبك عزل للضوضاء في الميكروفون، فأوقفه أولًا."},
  "sex": {"en": "Whose voice is it? (optional)", "ar": "صوت من؟ (اختياري)",
          "choices": {"man": {"en": "Male", "ar": "ذكر"}, "woman": {"en": "Female", "ar": "أنثى"}}},
- "age": {"en": "Age (optional)", "ar": "العمر (اختياري)"},
+ "age": {"en": "Age", "ar": "العمر"},
  "young": {"en": "Thank you. For now, only people aged 18 or over can take part.", "ar": "شكرًا لك. المشاركة متاحة حاليًا لمن عمره 18 سنة فأكثر."},
  "tajweed": {"en": "Do you know the rules of tajweed? (optional)", "ar": "هل تعرف أحكام التجويد؟ (اختياري)",
              "choices": {"yes": {"en": "Yes", "ar": "نعم"}, "a little": {"en": "A little", "ar": "قليلًا"}, "no": {"en": "No", "ar": "لا"}}},
@@ -46,8 +46,8 @@
  "warsh": {"en": "Thank you. The ayat on this page are written in Hafs, so we can't record Warsh yet. If you also recite in Hafs, choose Hafs.",
            "ar": "شكرًا لك. الآيات هنا مكتوبة برواية حفص، فلا نسجّل رواية ورش الآن. وإن كنت تقرأ برواية حفص أيضًا، فاختر حفص."},
  "start": {"en": "Start reciting", "ar": "ابدأ التلاوة"},
- "missing": {"en": "To start, write a name or nickname, choose your microphone and riwayah, and tick the box above.",
-             "ar": "لتبدأ، اكتب اسمك أو لقبك، واختر الميكروفون والرواية، وضع علامة الموافقة أعلاه."},
+ "missing": {"en": "To start, write a name or nickname and your age, choose your microphone and riwayah, and tick the box above.",
+             "ar": "لتبدأ، اكتب اسمك أو لقبك وعمرك، واختر الميكروفون والرواية، وضع علامة الموافقة أعلاه."},
  "tips_title": {"en": "Before you record", "ar": "قبل أن تسجّل"},
  "tips": [
   {"en": "Recite the way you do every day.", "ar": "اقرأ كما تقرأ كل يوم."},

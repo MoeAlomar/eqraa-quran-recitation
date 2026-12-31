@@ -254,7 +254,7 @@ function zip(files) {               // plain zip with no compression
 }
 const PAGE = {
  "text": {
-  "version": "12",
+  "version": "13",
   "arabic_checked": true,
   "contact": "",
   "title": {
@@ -360,8 +360,8 @@ const PAGE = {
    }
   },
   "age": {
-   "en": "Age (optional)",
-   "ar": "العمر (اختياري)"
+   "en": "Age",
+   "ar": "العمر"
   },
   "young": {
    "en": "Thank you. For now, only people aged 18 or over can take part.",
@@ -408,8 +408,8 @@ const PAGE = {
    "ar": "ابدأ التلاوة"
   },
   "missing": {
-   "en": "To start, write a name or nickname, choose your microphone and riwayah, and tick the box above.",
-   "ar": "لتبدأ، اكتب اسمك أو لقبك، واختر الميكروفون والرواية، وضع علامة الموافقة أعلاه."
+   "en": "To start, write a name or nickname and your age, choose your microphone and riwayah, and tick the box above.",
+   "ar": "لتبدأ، اكتب اسمك أو لقبك وعمرك، واختر الميكروفون والرواية، وضع علامة الموافقة أعلاه."
   },
   "tips_title": {
    "en": "Before you record",
@@ -3875,7 +3875,7 @@ function mayStart() {              // no recording without the tick
   $("otherBox").hidden = chosen("microphone") !== "other";
   const warsh = chosen("riwayah") === "warsh";     // our text is Hafs, so nobody should read it in Warsh
   const age = $("age").value, young = age !== "" && +age < 18;
-  const ok = $("name").value.trim() && !young && chosen("microphone") && chosen("riwayah") === "hafs" && $("agree").checked;
+  const ok = $("name").value.trim() && age && !young && chosen("microphone") && chosen("riwayah") === "hafs" && $("agree").checked;
   $("go").disabled = !ok;
   $("warsh").textContent = warsh ? t("warsh") : "";
   // Someone who is 25 types 2 first, so one digit gets no message until they leave the box.
@@ -3934,10 +3934,9 @@ $("consent").onsubmit = e => {
   const code = newCode();
   takes.clear(); file = null; sent = ""; at = 0;
   consent = {code, device: me.device, name, group: me.group, date: new Date().toLocaleDateString("en-CA"), consent_text_version: T.version, language: lang,
-    agreed: true, microphone: chosen("microphone"), microphone_settings: []};
+    agreed: true, age: +$("age").value, microphone: chosen("microphone"), microphone_settings: []};
   if (consent.microphone === "other") consent.microphone_other = $("other").value.trim();
   for (const id of ["sex", "tajweed", "riwayah"]) if (chosen(id)) consent[id] = chosen(id);
-  if ($("age").value) consent.age = +$("age").value;
   clips = []; addClip();
   $("beads").replaceChildren(...Array.from({length: GOAL}, () => { const li = document.createElement("li"); li.append(rosette()); return li; }));
   go("before"); show(); $("tipsTitle").focus();

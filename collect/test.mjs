@@ -6,7 +6,7 @@ import text from "../fast_test/volunteer_text.json" with { type: "json" };
 import plan from "../fast_test/volunteer_ayat.json" with { type: "json" };
 
 const [A, B] = plan.train.map(a => a.map(n => String(n).padStart(3, "0")).join(""));
-const consent = { code: "ABCDEFGH", device: "DDDDDDDD", name: "x", group: "train", agreed: true, riwayah: "hafs", consent_text_version: text.version };
+const consent = { code: "ABCDEFGH", device: "DDDDDDDD", name: "x", group: "train", agreed: true, riwayah: "hafs", age: 30, consent_text_version: text.version };
 function wav(seconds = 1, rate = 16000) {
   const n = Math.floor(seconds * 16000) * 2, b = Buffer.alloc(44 + n, 1);
   b.write("RIFF", 0); b.writeUInt32LE(36 + n, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
@@ -42,7 +42,7 @@ test("bad uploads are refused and leave nothing", async () => {
     "a test ayah in a training voice": zip({}, { [`${plan.test[0]}_normal.wav`]: wav() }), "not a WAV": zip({}, { [clip]: Buffer.alloc(9000) }),
     "wrong rate": zip({}, { [clip]: wav(1, 48000) }), "too short": zip({}, { [clip]: wav(0.1) }), "too long": zip({}, { [clip]: wav(61) }),
     "no tick": zip({ agreed: false }), "old policy": zip({ consent_text_version: "1" }), "extra field": zip({ email: "x" }), "no name": zip({ name: " " }),
-    "bad code": zip({ code: "../x" }), warsh: zip({ riwayah: "warsh" }), "too young": zip({ age: 17 }), "age as text": zip({ age: "25" }), "odd group": zip({ group: "toString" }),
+    "bad code": zip({ code: "../x" }), warsh: zip({ riwayah: "warsh" }), "no age": zip({ age: undefined }), "too young": zip({ age: 17 }), "age as text": zip({ age: "25" }), "odd group": zip({ group: "toString" }),
   };
   const s = memory();
   for (const [why, body] of Object.entries(bad)) assert.equal(await send(s, body), 422, why);

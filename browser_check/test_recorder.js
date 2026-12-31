@@ -83,7 +83,7 @@ assert.equal(await page.textContent("#warsh"), await page.evaluate(() => t("wars
 await shot("1b-warsh-ar");
 await page.check("input[value=hafs]", { force: true });
 assert.equal(await page.textContent("#warsh"), "");
-assert.equal(await ready(), true);
+assert.equal(await ready(), false);                       // the age is needed
 await page.check("input[value='a little']", { force: true });
 await page.check("input[value=woman]", { force: true });
 await page.locator("#age").pressSequentially("1");
@@ -126,7 +126,7 @@ const plan = JSON.parse(fs.readFileSync(new URL("../fast_test/volunteer_ayat.jso
 const train = new Set(plan.train.map(k => k.map(n => String(n).padStart(3, "0")).join("")));
 assert.equal(new Set(clips.map(c => c.id)).size, 10);     // no ayah twice
 assert.ok(clips.every(c => train.has(c.id)));             // and no test ayah
-assert.deepEqual(Object.keys(all.consent), ["code", "device", "name", "group", "date", "consent_text_version", "language", "agreed", "microphone", "microphone_settings", "sex", "tajweed", "riwayah", "age"]);
+assert.deepEqual(Object.keys(all.consent), ["code", "device", "name", "group", "date", "consent_text_version", "language", "agreed", "age", "microphone", "microphone_settings", "sex", "tajweed", "riwayah"]);
 assert.deepEqual([all.consent.age, all.consent.tajweed, all.consent.riwayah], [25, "a little", "hafs"]);
 assert.deepEqual([all.consent.group, all.consent.agreed, all.consent.sex, all.consent.microphone], ["train", true, "woman", "wired headset"]);
 assert.match(all.consent.date, /^\d{4}-\d\d-\d\d$/);
@@ -184,6 +184,7 @@ await open("#test");
 await page.click("#language");
 assert.equal(await page.isVisible("#other"), false);
 await page.fill("#name", "Someone");
+await page.fill("#age", "40");
 await page.check("#agree");
 await page.check("input[value=hafs]", { force: true });
 assert.equal(await ready(), false);                       // the microphone question needs an answer too
