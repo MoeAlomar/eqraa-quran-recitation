@@ -43,7 +43,7 @@ def wav(seconds=3, level=0.3, noise=0.0005):
 
 def person(home, code, group, clips, **more):
     with zipfile.ZipFile(home / f"{code}.zip", "w") as z:
-        z.writestr("consent.json", json.dumps({"code": code, "device": "DDDDDDDD", "name": "Secret Name", "group": group, "agreed": True, "age": "18-39", **more}))
+        z.writestr("consent.json", json.dumps({"code": code, "device": "DDDDDDDD", "name": "Secret Name", "group": group, "agreed": True, "age": 27, **more}))
         for n, data in clips.items():
             z.writestr(f"{n}.wav", data)
 
@@ -182,15 +182,9 @@ class Whole(unittest.TestCase):
         self.assertFalse((self.home / "BBBBBBBB/labels.json").exists())
 
     def test_a_deleted_person_leaves_everything(self):
-        import tarfile
         sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "collect"))
-        from fetch import unpack
-        tar = io.BytesIO()
-        with tarfile.open(fileobj=tar, mode="w") as t:
-            i = tarfile.TarInfo("deleted.txt")
-            i.size = 9
-            t.addfile(i, io.BytesIO(b"AAAAAAAA\n"))
-        unpack(tar.getvalue(), self.home)
+        from fetch import copy
+        copy(["index/AAAAAAAA.deleted"], self.fail, self.home)      # nothing to download
         quietly(make_tables.main, self.home)
         self.assertFalse(list(self.home.glob("AAAAAAAA*")))
         self.assertNotIn("AAAAAAAA", (self.home.parent / "dataset/clips.csv").read_text(encoding="utf-8-sig"))
