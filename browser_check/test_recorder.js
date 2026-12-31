@@ -83,7 +83,7 @@ assert.equal(await page.textContent("#warsh"), await page.evaluate(() => t("wars
 await shot("1b-warsh-ar");
 await page.check("input[value=hafs]", { force: true });
 assert.equal(await page.textContent("#warsh"), "");
-assert.equal(await ready(), false);                       // the age is needed
+assert.equal(await ready(), false);                       // all the other questions too
 await page.check("input[value='a little']", { force: true });
 await page.check("input[value=woman]", { force: true });
 await page.locator("#age").pressSequentially("1");
@@ -189,8 +189,12 @@ await page.check("#agree");
 await page.check("input[value=hafs]", { force: true });
 assert.equal(await ready(), false);                       // the microphone question needs an answer too
 await page.check("input[name=microphone][value=other]", { force: true });
-assert.equal(await ready(), true);                        // writing which one is optional
+await page.check("input[value=no]", { force: true });
+assert.equal(await ready(), false);                       // whose voice?
+await page.check("input[value=man]", { force: true });
+assert.equal(await ready(), false);                       // which other microphone?
 await page.fill("#other", "Car microphone");
+assert.equal(await ready(), true);
 await page.uncheck("#agree");
 assert.equal(await ready(), false);                       // taking the tick away stops it again
 await page.check("#agree");

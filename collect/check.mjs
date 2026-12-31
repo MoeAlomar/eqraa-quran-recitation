@@ -41,9 +41,11 @@ function checkConsent(c) {
   need(c && typeof c === "object" && Object.keys(c).every(k => FIELDS.has(k)) && CODE.test(c.code), "consent.json is not from the page");
   need(c.consent_text_version === text.version && Object.hasOwn(AYAT, c.group), "The page is out of date. Open the link again.");
   need(CODE.test(c.device) && typeof c.name === "string" && c.name.trim() && c.name.trim().length <= 40, "The name or nickname is missing or too long");
-  need(typeof (c.microphone_other ?? "") === "string" && (c.microphone_other ?? "").length <= 60, "The microphone's name is too long");
+  const other = c.microphone_other ?? "";
+  need(typeof other === "string" && other.length <= 60 && (c.microphone !== "other" || other.trim()), "The microphone's name is missing or too long");
   need(Number.isInteger(c.age) && c.age >= 18 && c.age <= 99, "The age must be a number from 18 to 99");     // nobody under 18
-  need(c.tajweed === undefined || Object.hasOwn(text.tajweed.choices, c.tajweed), "This answer is not on the page: tajweed");
+  for (const question of ["microphone", "sex", "tajweed"])
+    need(Object.hasOwn(text[question].choices, c[question] ?? ""), `This question needs one of the page's answers: ${question}`);
   need(c.riwayah === "hafs", "Only Hafs is recorded for now");       // the page shows Hafs text only
   need(c.agreed === true, "Nobody agreed to the policy");
 }

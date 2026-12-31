@@ -234,7 +234,8 @@ function mayStart() {              // no recording without the tick
   $("otherBox").hidden = chosen("microphone") !== "other";
   const warsh = chosen("riwayah") === "warsh";     // our text is Hafs, so nobody should read it in Warsh
   const age = $("age").value, young = age !== "" && +age < 18;
-  const ok = $("name").value.trim() && age && !young && chosen("microphone") && chosen("riwayah") === "hafs" && $("agree").checked;
+  const ok = $("name").value.trim() && age && !young && QUESTIONS.every(chosen) && !warsh && $("agree").checked
+    && ($("otherBox").hidden || $("other").value.trim());
   $("go").disabled = !ok;
   $("warsh").textContent = warsh ? t("warsh") : "";
   // Someone who is 25 types 2 first, so one digit gets no message until they leave the box.
@@ -280,7 +281,7 @@ function newCode() {
   const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // 32, without the look-alikes I O 0 1
   return [...crypto.getRandomValues(new Uint8Array(8))].map(x => letters[x % 32]).join("");
 }
-$("consent").onchange = $("name").oninput = $("age").onblur = mayStart;
+$("consent").onchange = $("name").oninput = $("other").oninput = $("age").onblur = mayStart;
 $("age").oninput = () => {          // digits only. Arabic keypads may type ٢٥ for 25.
   $("age").value = $("age").value.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/\D/g, "");
   mayStart();
@@ -295,7 +296,7 @@ $("consent").onsubmit = e => {
   consent = {code, device: me.device, name, group: me.group, date: new Date().toLocaleDateString("en-CA"), consent_text_version: T.version, language: lang,
     agreed: true, age: +$("age").value, microphone: chosen("microphone"), microphone_settings: []};
   if (consent.microphone === "other") consent.microphone_other = $("other").value.trim();
-  for (const id of ["sex", "tajweed", "riwayah"]) if (chosen(id)) consent[id] = chosen(id);
+  for (const id of ["sex", "tajweed", "riwayah"]) consent[id] = chosen(id);
   clips = []; addClip();
   $("beads").replaceChildren(...Array.from({length: GOAL}, () => { const li = document.createElement("li"); li.append(rosette()); return li; }));
   go("before"); show(); $("tipsTitle").focus();
