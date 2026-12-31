@@ -12,16 +12,78 @@ const PHONEMES = 4, CACHES = 12;            // places in the model's list of out
 
 let processor, model, symbols;
 
-// Keep the big files in the browser, so the next visit doesn't download them.
-async function getFile(url) {
-  const store = await caches.open("eqraa-model-6fe7b3ad");
-  let r = await store.match(url);
-  if (!r) {
-    r = await fetch(url);
-    if (!r.ok) throw new Error(`Could not get ${url}`);
-    await store.put(url, r.clone());
+// Download a file. A connection that is lost, or silent for `silence` ms, goes on where it stopped: up to 8 tries without 1 MB more.
+// Without the exact same file on the server (its ETag), or if the server can't send a part, it starts again. So two versions never mix.
+async function download(url, silence, wait) {
+  let data = new Uint8Array(0), at = 0, size, tag, furthest = 0, tries = 0;
+  while (at !== size) {
+    const stop = new AbortController();
+    let timer;
+    const alive = () => { clearTimeout(timer); timer = setTimeout(() => stop.abort(), silence); };
+    try {
+      alive();
+      if (!tag) at = 0;
+      const r = await fetch(url, { signal: stop.signal, headers: at ? { Range: `bytes=${at}-`, "If-Range": tag } : {} });
+      const goesOn = r.status === 206 && r.headers.get("etag") === tag && r.headers.get("content-range") === `bytes ${at}-${size - 1}/${size}`;
+      if (r.status !== 200 && !goesOn) {
+        if (r.ok || r.status === 416) tag = null;                // a part that doesn't fit ours: start again
+        else if (r.status < 500 && r.status !== 408 && r.status !== 429) tries = Infinity;       // e.g. no such file: trying again won't help
+        throw new Error(r.status);
+      }
+      if (!goesOn) {
+        const packed = r.headers.get("content-encoding"), length = r.headers.get("content-length");      // packed: the length is another one
+        at = 0;
+        size = packed || !length ? undefined : +length;
+        tag = size && /^"/.test(r.headers.get("etag")) ? r.headers.get("etag") : null;                   // not a weak one (W/)
+        if (size > data.length) data = new Uint8Array(size);
+      }
+      for (const from = r.body.getReader(); ;) {
+        const { done, value } = await from.read();
+        if (done) break;
+        alive();
+        if (at + value.length > data.length) {                   // only when the length wasn't known
+          const more = new Uint8Array(2 * (at + value.length));
+          more.set(data.subarray(0, at));
+          data = more;
+        }
+        data.set(value, at);
+        at += value.length;
+        if (at >= furthest + (1 << 20)) { furthest = at; tries = 0; }
+      }
+      size ??= at;
+      if (at !== size) throw new Error("cut");
+    } catch {
+      clearTimeout(timer);
+      stop.abort();
+      if (at === size) break;                                    // cut after the last byte
+      if (++tries >= 8) throw new Error(`Could not get ${url}`);
+      // Wait 1, 2, 4, 8, then 15 seconds; a minute if the device says it is offline. When it is back, go on at once.
+      const pause = navigator.onLine === false ? 60 * wait : Math.min(15, 2 ** (tries - 1)) * wait;
+      await new Promise(go => {
+        const end = () => { clearTimeout(timer); globalThis.removeEventListener?.("online", end); go(); };
+        timer = setTimeout(end, pause);
+        globalThis.addEventListener?.("online", end);
+      });
+    }
+    clearTimeout(timer);
   }
-  return new Uint8Array(await r.arrayBuffer());
+  return data.subarray(0, at);
+}
+
+// Keep the big files in the browser, so the next visit doesn't download them. If the browser won't keep them, the page still works.
+export async function getFile(url, silence = 20000, wait = 1000) {
+  let store;
+  try {
+    store = await caches.open("eqraa-model-6fe7b3ad");
+    const old = await store.match(url);
+    if (old) return new Uint8Array(await old.arrayBuffer());
+  } catch {}
+  const data = await download(url, silence, wait);
+  // Hand it over in small pieces, because Response(data) would copy it all in memory. Some browsers may only accept that one.
+  let n = 0;
+  const pieces = new ReadableStream({ pull(to) { if (n < data.length) to.enqueue(data.subarray(n, n += 1 << 20)); else to.close(); } });
+  await store?.put(url, new Response(pieces)).catch(e => e.name === "QuotaExceededError" || store.put(url, new Response(data))).catch(() => {});
+  return data;
 }
 
 export async function load(threads) {
