@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
-const read = f => fs.readFileSync(new URL(f, import.meta.url), "utf8"), version = JSON.parse(read("package.json")).dependencies["@litertjs/core"];
+const read = f => fs.readFileSync(new URL(f, import.meta.url), "utf8").replaceAll("\r\n", "\n"), version = JSON.parse(read("package.json")).dependencies["@litertjs/core"];
 
 // Browsers keep the runtime for a year. After an update, only a new address makes them get the new one.
 test("the version in the runtime's address is the installed one, everywhere", () => {
