@@ -69,7 +69,6 @@ legend { padding:0 0 .6rem; }
 #text { font:clamp(1.9rem, 8.6vw, 2.75rem)/2.25 Quran, serif; color:var(--gold); text-wrap:balance; }
 #text.long { font-size:clamp(1.5rem, 6.6vw, 2.2rem); line-height:2.1; }
 #enough { text-align:center; font-weight:600; }
-#speed { font-size:1.25rem; font-weight:600; text-align:center; }
 #place { text-align:center; }
 #controls { display:grid; justify-items:center; gap:.5rem; }
 #rec { position:relative; width:9rem; height:9rem; padding:0; border-radius:50%; }
@@ -116,7 +115,8 @@ html[dir=rtl] #code { text-align:end; }
     </div>
     <p data-t="noise"></p>
     <fieldset id="sex"></fieldset>
-    <fieldset id="age"></fieldset>
+    <div><label for="age" data-t="age" style="display:block; margin-bottom:.6rem; font:600 1.2rem/1.5 Body, sans-serif"></label><input id="age" class="field" inputmode="numeric" maxlength="2" autocomplete="off" dir="ltr" style="max-width:6rem; text-align:center">
+      <p id="young" role="status" style="margin-top:.5rem"></p></div>
     <fieldset id="tajweed"></fieldset>
     <div><fieldset id="riwayah"></fieldset><p id="warsh" role="status" style="margin-top:.5rem"></p></div>
     <div>
@@ -145,7 +145,6 @@ html[dir=rtl] #code { text-align:end; }
     <ol id="beads" aria-hidden="true"></ol>
     <p id="place" class="small"></p>
     <div id="ayah"><div id="text" lang="ar" dir="rtl"></div></div>
-    <p id="speed" aria-live="polite"></p>
     <div id="controls">
       <button id="rec"><svg viewBox="0 0 100 100" aria-hidden="true"><path class="edge"/><path class="voice"/><circle class="dot" cx="50" cy="50" r="25"/><rect class="square" x="41" y="41" width="18" height="18" rx="3"/></svg></button>
       <p id="say" role="status"></p>
@@ -177,7 +176,8 @@ const ONLINE = location.protocol.startsWith("http");   // opened from the server
 const GOAL = 8, MOST = 30;          // the counter runs to 8, and one person can give 30 ayat, so no voice outweighs the others
 const BOOST = {"ظ": 2, "ض": 1.5, "غ": 1.5};      // ayat with these rare letters come up this many times as often
 const boost = id => Math.max(1, ...Object.keys(BOOST).filter(c => PAGE.ayat[id].includes(c)).map(c => BOOST[c]));
-const BYTES = 24_000_000;           // one upload must stay under the server's 30 million bytes
+const BYTES = 24_000_000;           // after this much sound we thank them
+const PIECE = 4_000_000;            // sent in small zips, because the server takes at most 4.3 million bytes at once
 let counts = {};                    // recordings of each ayah so far
 let lang = "ar", sent = "", consent = null, clips = [], at = 0, live = null, busy = false, saved = true, said = null, file = null;
 
@@ -208,7 +208,7 @@ function choices(id) {
   }));
   box.append(legend, row);
 }
-const QUESTIONS = ["microphone", "sex", "age", "tajweed", "riwayah"];
+const QUESTIONS = ["microphone", "sex", "tajweed", "riwayah"];
 const chosen = id => document.querySelector(`input[name=${id}]:checked`)?.value;
 function setLanguage(l) {
   lang = l;
@@ -233,10 +233,13 @@ function setLanguage(l) {
 function mayStart() {              // no recording without the tick
   $("otherBox").hidden = chosen("microphone") !== "other";
   const warsh = chosen("riwayah") === "warsh";     // our text is Hafs, so nobody should read it in Warsh
-  const ok = $("name").value.trim() && chosen("microphone") && chosen("riwayah") === "hafs" && $("agree").checked;
+  const age = $("age").value, young = age !== "" && +age < 18;
+  const ok = $("name").value.trim() && !young && chosen("microphone") && chosen("riwayah") === "hafs" && $("agree").checked;
   $("go").disabled = !ok;
   $("warsh").textContent = warsh ? t("warsh") : "";
-  $("missing").textContent = ok || warsh ? "" : t("missing");
+  // Someone who is 25 types 2 first, so one digit gets no message until they leave the box.
+  $("young").textContent = young && (age.length === 2 || document.activeElement !== $("age")) ? t("young") : "";
+  $("missing").textContent = ok || warsh || young ? "" : t("missing");
 }
 // This device remembers that someone has sent, and whether it is for training or for testing.
 function remember(change) {
@@ -269,15 +272,19 @@ function draw() {
   const from = left.filter(id => sent(id) === least);
   return from[chance(from.length)];
 }
-function addClip() {                // 4 at the usual speed, then 4 fast, and so on
-  const id = draw(), speed = clips.length % 8 < 4 ? "normal" : "fast";
-  clips.push({name: `${id}_${speed}`, id, speed});
+function addClip() {
+  const id = draw();
+  clips.push({name: `${id}_normal`, id});       // everyone recites at their usual speed
 }
 function newCode() {
   const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // 32, without the look-alikes I O 0 1
   return [...crypto.getRandomValues(new Uint8Array(8))].map(x => letters[x % 32]).join("");
 }
-$("consent").onchange = $("name").oninput = mayStart;
+$("consent").onchange = $("name").oninput = $("age").onblur = mayStart;
+$("age").oninput = () => {          // digits only. Arabic keypads may type ٢٥ for 25.
+  $("age").value = $("age").value.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/\D/g, "");
+  mayStart();
+};
 $("consent").onsubmit = e => {
   e.preventDefault();
   if ($("go").disabled) return;
@@ -288,7 +295,8 @@ $("consent").onsubmit = e => {
   consent = {code, device: me.device, name, group: me.group, date: new Date().toLocaleDateString("en-CA"), consent_text_version: T.version, language: lang,
     agreed: true, microphone: chosen("microphone"), microphone_settings: []};
   if (consent.microphone === "other") consent.microphone_other = $("other").value.trim();
-  for (const id of ["sex", "age", "tajweed", "riwayah"]) if (chosen(id)) consent[id] = chosen(id);
+  for (const id of ["sex", "tajweed", "riwayah"]) if (chosen(id)) consent[id] = chosen(id);
+  if ($("age").value) consent.age = +$("age").value;
   clips = []; addClip();
   $("beads").replaceChildren(...Array.from({length: GOAL}, () => { const li = document.createElement("li"); li.append(rosette()); return li; }));
   go("before"); show(); $("tipsTitle").focus();
@@ -310,7 +318,6 @@ function say(key, bad) { said = key ? {key, bad} : null; $("say").textContent = 
 function show() {
   const c = clips[at], have = takes.has(c.name);
   $("text").textContent = PAGE.ayat[c.id];
-  $("speed").textContent = t(c.speed);
   $("text").classList.toggle("long", PAGE.ayat[c.id].split(" ").length > 8);
   $("place").textContent = t(at < GOAL ? "place" : "place_more", {n: at + 1});
   [...$("beads").children].forEach((b, i) => {
@@ -383,6 +390,26 @@ function makeFile() {
     ...clips.filter(c => takes.has(c.name)).map(c => [`${c.name}.wav`, takes.get(c.name)])];
   return file = new File([zip(inside)], `eqraa_${consent.code}.zip`, {type: "application/zip"});
 }
+// The same recording in small zips. Each has its own copy of consent.json, so the server can check each one by itself.
+function pieces() {
+  const groups = [[]];
+  let size = 0;
+  for (const c of clips.filter(c => takes.has(c.name))) {
+    const bytes = takes.get(c.name);
+    if (size && size + bytes.length > PIECE) { groups.push([]); size = 0; }
+    groups.at(-1).push([`${c.name}.wav`, bytes]); size += bytes.length;
+  }
+  const first = ["consent.json", new TextEncoder().encode(JSON.stringify(consent, null, 1) + "\n")];
+  return groups.map(g => zip([first, ...g]));
+}
+async function send() {
+  const all = pieces();
+  for (const [i, body] of all.entries()) {
+    const r = await fetch(`upload?part=${i + 1}-of-${all.length}`, {method: "POST", body, headers: {"Content-Type": "application/zip"}});
+    if (!r.ok) return r.status === 429 || r.status === 507 ? "send_later" : r.status === 409 ? "send_twice" : r.status < 500 ? "send_refused" : "send_failed";
+  }
+  return "sent";
+}
 function showSend() {
   if ($("send").hidden) return;
   $("thanks").textContent = t(sent === "sent" ? "done_sent" : ONLINE ? "done" : "done_file");
@@ -395,17 +422,13 @@ function showSend() {
   $("saved").textContent = sent ? t(sent, {f: makeFile().name}) : "";
 }
 $("share").onclick = async () => {
-  const f = makeFile();
   if (ONLINE) {
     sent = "sending"; showSend();
-    try {
-      const r = await fetch("upload", {method: "POST", body: f, headers: {"Content-Type": "application/zip"}});
-      sent = r.ok ? "sent" : r.status === 429 || r.status === 507 ? "send_later" : r.status === 409 ? "send_twice" : r.status < 500 ? "send_refused" : "send_failed";
-    } catch { sent = "send_failed"; }
+    try { sent = await send(); } catch { sent = "send_failed"; }
     saved = sent === "sent";
     if (saved) remember({sent: consent.code});
   } else {
-    const a = document.createElement("a");
+    const f = makeFile(), a = document.createElement("a");
     a.href = URL.createObjectURL(f); a.download = f.name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     saved = true; sent = "saved";

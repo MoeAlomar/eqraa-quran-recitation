@@ -16,6 +16,6 @@ scores_*/
 # Browser check: the runtime it downloads
 node_modules/
 
-# The server address, and recordings from a local test
-collect/.env
-collect/data/
+# The volunteers' page on Netlify
+collect/site/
+.netlify

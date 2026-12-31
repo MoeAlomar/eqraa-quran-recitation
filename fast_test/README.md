@@ -63,7 +63,7 @@ Few errors on correct ayat isn't enough to choose a model: one that corrects mis
 
 `record_others.html` works on phones and computers, in Arabic and English. [collect/](../collect/README.md) puts it online and receives the recordings. Opened as a file, the same page saves a zip instead of sending it.
 
-- **Everyone gets their own random ayat, 4 at the usual speed, then 4 fast, and so on.** A counter runs to 8. After that people go on if they like, up to 30 ayat per person, so that no single voice outweighs the others.
+- **Everyone gets their own random ayat, and recites at their usual speed.** We don't ask anyone to recite fast, because then some people drop letters, and the text would no longer match the sound. A counter runs to 8. After that people go on if they like, up to 30 ayat per person, so that no single voice outweighs the others.
 - **One set from each device.** The device remembers that it has sent, and the server refuses a second set from it, unless the first one was deleted. Nobody signs in, so a person who clears the browser or changes device can still send twice, and a family that shares one phone can send only once.
 - **The page never sounds like a test.** We want the way people recite every day, so it says nothing about slips or mistakes. Before the first ayah it only asks for each ayah once, without repeating words.
 - **The ayat come from 3,160 of the Quran's 6,236.** `pick_ayat.py` keeps every ayah of 3 to 12 words, and leaves out our test ayat, sajda ayat, a few with special readings, and passages shared with a public test set.
