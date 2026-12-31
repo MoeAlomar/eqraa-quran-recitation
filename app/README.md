@@ -1,7 +1,8 @@
 # The app, first version
 
 Pick ayat from the last thirtieth of the Quran, recite them, and see which words and letters the model heard differently.
-Everything runs inside the page: after loading, the browser refuses every request the page might make.
+Everything runs inside the page: after loading, the browser refuses to let the page load or send data (fetch, forms, images, WebSocket).
+It can't block opening another address or WebRTC, and the page uses neither.
 
 ```
 microphone -> Muaalem FastConformer -> consonants heard -> rules of word_test/verse.py -> marks

@@ -348,7 +348,7 @@ $("back").onclick = () => {
   else { pickSura(+$("sura").value - 1); const n = range().s.ayat.length - 1; pickAyat(n, n); }
 };
 
-// After loading, the browser itself refuses every request that this page might make.
+// After loading, the browser refuses to let this page load or send data. It can't block opening another address or WebRTC, and we use neither.
 function lockNetwork() {
   const m = document.createElement("meta");
   m.httpEquiv = "Content-Security-Policy";
