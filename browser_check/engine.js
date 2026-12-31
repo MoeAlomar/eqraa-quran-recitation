@@ -150,25 +150,33 @@ export function dropEos(row) {
 }
 
 // Listen while someone is still speaking. push(samples) and end() must be awaited one at a time. Both return
-// {scores, frames, text}, with one row of scores per 40 ms, for everything that could be heard so far.
+// {scores, frames, text, when, still}, with one row of scores per 40 ms, for everything that could be heard so far.
+// `scores` is put together only when it is read, because live listening never needs it.
 export function listener() {
   const zeros = d => new Tensor(d.dtype === "int32" ? new Int32Array(d.shape.reduce((a, b) => a * b))
     : new Float32Array(d.shape.reduce((a, b) => a * b)), Array.from(d.shape));
   let caches = model.getInputDetails().slice(1).map(zeros);   // the model's memory, empty at first
   let waiting = new Float32Array(0), total = 0, pieces = 0, next = 0;   // next: the first column of the next model step
-  const mel = [], rows = [];
+  const mel = [], rows = [], best = [];       // best: the number of the strongest symbol in each row
   async function step() {
     const s = next, x = new Float32Array(BANDS * WIDTH), before = s ? 0 : WIDTH - FIRST;
     for (let t = before; t < WIDTH && s + t - before < mel.length; t++)
       for (let b = 0; b < BANDS; b++) x[b * WIDTH + t] = mel[s + t - before][b];
     const out = await run(model, [new Tensor(x, [1, BANDS, WIDTH]), ...caches]);
     const scores = await out[PHONEMES].data(), size = out[PHONEMES].type.layout.dimensions[2];
-    for (let t = 0; t < scores.length; t += size) rows.push(dropEos(scores.slice(t, t + size)));
+    for (let t = 0; t < scores.length; t += size) {
+      const row = dropEos(scores.slice(t, t + size));
+      rows.push(row); best.push(top(row));
+    }
     caches = out.slice(CACHES);
     out.slice(0, CACHES).forEach(t => t.delete());
     next = s ? s + NEW : FIRST - OVERLAP;
+    mel.fill(null, s, next);                  // no later step needs these columns
   }
-  const result = () => ({ scores: Float32Array.from(rows.flat()), frames: rows.length, text: transcript(rows), when: when(rows), still: still(rows) });
+  const result = (n = rows.length) => {       // the first n rows. Nothing in it changes when more sound comes
+    const b = best.slice(0, n);
+    return { get scores() { return Float32Array.from(rows.slice(0, n).flat()); }, frames: n, text: textOf(b), when: whenOf(b), still: stillOf(b) };
+  };
   return {
     async push(audio) {
       const all = new Float32Array(waiting.length + audio.length);
@@ -176,9 +184,10 @@ export function listener() {
       waiting = all; total += audio.length;
       while (waiting.length >= PIECE) {
         mel.push(...await spectrogram(waiting.subarray(0, PIECE), pieces++, false));
-        waiting = waiting.slice(STEP);
+        waiting = waiting.subarray(STEP);       // not a copy, or a long recording is copied once for each of its pieces
         while (next + (next ? WIDTH : FIRST) <= mel.length) await step();
       }
+      waiting = waiting.slice();                // so the sound before it can be freed
       return result();
     },
     async end() {
@@ -187,8 +196,7 @@ export function listener() {
       while (next < mel.length) await step();
       caches.forEach(t => t.delete());
       // The last step is padded. Keep only the rows that cover real sound.
-      rows.length = Math.floor((Math.floor(mel.length / 2) + 1) / 2) + 1;
-      return result();
+      return result(Math.floor((Math.floor(mel.length / 2) + 1) / 2) + 1);
     },
     close() { caches.forEach(t => t.delete()); },     // instead of end(), when the rest isn't needed
   };
@@ -203,10 +211,11 @@ export async function listen(audio) {
 
 const top = r => r.indexOf(Math.max(...r));
 // How many rows at the end brought no new sound (40 ms each).
-export function still(rows) {
-  let k = rows.length;
-  while (k && (!top(rows[k - 1]) || (k > 1 && top(rows[k - 1]) === top(rows[k - 2])))) k--;
-  return rows.length - k;
+export const still = rows => stillOf(rows.map(top));
+function stillOf(best) {
+  let k = best.length;
+  while (k && (!best[k - 1] || (k > 1 && best[k - 1] === best[k - 2]))) k--;
+  return best.length - k;
 }
 
 // The microphone's speed -> 16,000 samples per second, piece by piece. Returns a function: samples -> samples.
@@ -239,8 +248,9 @@ export function resampler(rate, to = 16000) {
 }
 
 // For every sign of the transcript: the first and the last row where it was heard.
-export function when(rows, names = symbols) {
-  const best = rows.map(top), out = [];
+export const when = (rows, names) => whenOf(rows.map(top), names);
+function whenOf(best, names = symbols) {
+  const out = [];
   best.forEach((k, t) => {
     if (k && k !== best[t - 1]) for (const _ of names[k]) out.push([t, t]);
     else if (k) for (let i = 1; i <= [...names[k]].length; i++) out.at(-i)[1] = t;
@@ -248,7 +258,7 @@ export function when(rows, names = symbols) {
   return out;
 }
 
-export function transcript(rows, names = symbols) {
-  const best = rows.map(top);
+export const transcript = (rows, names) => textOf(rows.map(top), names);
+function textOf(best, names = symbols) {
   return best.map((k, t) => k && k !== best[t - 1] ? names[k] : "").join("");
 }
