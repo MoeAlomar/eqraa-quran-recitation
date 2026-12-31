@@ -55,7 +55,8 @@ the sign for iqlab. `fast_test/fonts/fix_tanween.py` adds the rule to our font. 
 
 While someone recites, `liveColours` in `index.html` gives the model 0.52 s of sound at a time and `live` in `follow.js` colours
 the finished words. Green comes as soon as the whole word was heard. Red waits until the next words show where the reciter is.
-The whole recording is still checked again at the end, and those marks are the ones that count.
+At the end the rules read everything that was heard once more, and those marks are the ones that count. The model doesn't listen a second
+time, unless live listening gave up because the device was too slow.
 
 ## Check with tajweed (an experiment, off by default)
 
