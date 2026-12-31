@@ -32,6 +32,8 @@ The server only hands out files; recordings never reach it. A first visit downlo
   (`build.py --cases`). `node --test app/test_follow.js`
 - `node app/test_page.cjs` tests the page with a stand-in for the model.
 - `build.py` writes `ayat.json`: the text, unchanged, and its consonants and vowels.
+- Browsers keep the runtime for a year, so its version is in its address. `node --test browser_check/test_runtime.js` names each file
+  to change with it.
 
 ## Measure a phone
 

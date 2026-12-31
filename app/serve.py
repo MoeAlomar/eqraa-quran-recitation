@@ -27,8 +27,6 @@ class App(Handler):
         for start, folder in FOLDERS.items():
             if path.startswith(start):
                 return str(folder / Path(path).name)
-        if path.startswith("/node_modules/"):
-            self.directory = str(ROOT / "browser_check")
         return super().translate_path(path)
 
 

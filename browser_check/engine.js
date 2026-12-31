@@ -9,7 +9,7 @@ const COLUMNS = 55, BANDS = 80;             // what the spectrogram step returns
 const FIRST = 49, NEW = 52, OVERLAP = 5;    // columns: in the first model step; new in later ones; repeated
 const WIDTH = NEW + OVERLAP;                // columns per model step
 const PHONEMES = 4, CACHES = 12;            // places in the model's list of outputs
-const RUNTIME = "/node_modules/@litertjs/core/wasm/";
+const RUNTIME = "/litertjs-2.6.0/core/wasm/";
 
 let processor, model, symbols;
 let reached = false;                        // has anything at all been downloaded since the page opened?
@@ -94,6 +94,8 @@ export async function getFile(url, silence = 20000, wait = 1000) {
 export async function load(threads) {
   if (threads > 1 && !crossOriginIsolated) throw new Error("This server does not allow threads.");
   const names = ["vocab.json", "fastconformer_streaming_processor_f32.tflite", "fastconformer_streaming_int8.tflite"];
+  // The runtime would first ask for the graphics chip and wait for it, though our model never uses it. So hide it.
+  Object.defineProperty(navigator, "gpu", { value: undefined, configurable: true });
   const [files] = await Promise.all([
     Promise.all(names.map(n => getFile(`/model/${n}`))),
     loadLiteRt(RUNTIME, { threads: threads > 1 }).catch(e => {
