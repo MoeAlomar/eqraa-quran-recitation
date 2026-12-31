@@ -22,14 +22,14 @@ td { padding:.6rem .7rem; border-bottom:1px solid #d5dcec; } td:last-child { fon
 <h1>How fast is Eqraa on this phone?</h1>
 <p>It downloads the model (133 MB, the first time only) and runs it on made-up sound. It doesn't use the microphone, and it sends nothing.</p>
 <button id="go">Start the test</button>
-<p id="say" role="status">Use Wi-Fi. It should take a minute or two. Keep the screen on.</p>
+<p id="say" role="status">Use Wi-Fi. It should take about two minutes. Keep the screen on.</p>
 <table hidden><tbody id="rows"></tbody></table>
 <button id="copy" hidden>Copy the results</button>
 <p class="small">This measures speed only. It judges no recitation. Model: <a href="https://huggingface.co/obadx/muaalem-fastconformer-base-v1">muaalem-fastconformer-base-v1</a> by obadx, unchanged, under the <a href="/model/LICENSE">Quran Muaalem License 1.1</a> (<a href="/model/NOTICE">notice</a>). Runtime: LiteRT.js, Apache-2.0.</p>
 <p class="small" lang="ar" dir="rtl">هذا المعلّم القرآني نموذج ذكاء اصطناعي قد يخطئ؛ فهو للإعانة فقط ولا يُعتمد عليه، وليس بديلاً عن معلّمٍ مُتقِنٍ مُجاز؛ لأنّ القرآن لا يُؤخذ إلا بالمشافهة.</p>
 <p class="small" lang="en" dir="ltr">This Quranic Teacher is an artificial-intelligence model that may make mistakes. It is intended for assistance only and must not be relied upon. It is not a replacement for a proficient, authorized teacher, because the Quran is only received through oral transmission (mushafahah).</p>
 <script type="module">
-import { load, listen } from "/engine.js";
+import { listen, listener, load } from "/engine.js";
 const $ = id => document.getElementById(id), say = t => $("say").textContent = t;
 const seconds = ms => `${(ms / 1000).toFixed(1)} s`, middle = a => [...a].sort((x, y) => x - y)[a.length >> 1];
 const lines = [];
@@ -54,6 +54,20 @@ async function time(s) {
   if (!frames) throw new Error("the model gave no answer");
   return performance.now() - start;
 }
+// Live, as in the app: every 0.52 s a new piece of sound arrives. How long does each piece take, and how long is the wait at the end?
+async function live(s) {
+  const PIECE = 8320, every = PIECE / 16, ear = listener(), times = [], begin = performance.now();
+  for (let k = 1; k <= s * 16000 / PIECE; k++) {
+    await new Promise(r => setTimeout(r, Math.max(0, begin + k * every - performance.now())));
+    const start = performance.now();
+    await ear.push(noise(PIECE / 16000));
+    times.push(performance.now() - start);
+    if (!(k % 10)) say(`Listening live, as in the app: ${Math.round(k * every / 1000)} of ${s} seconds…`);
+  }
+  const behind = performance.now() - begin - times.length * every, start = performance.now();
+  await ear.end();
+  return { times, behind: Math.max(0, behind), end: performance.now() - start };
+}
 $("go").onclick = async () => {
   $("go").disabled = true;
   $("rows").replaceChildren(); lines.length = 0;
@@ -73,6 +87,13 @@ $("go").onclick = async () => {
     row("The slowest of 8", seconds(Math.max(...times)));
     say("Checking a one-minute recitation…"); step("checking a one-minute recitation");
     row("Wait after a one-minute recitation", seconds(await time(60)));
+    step("listening live");
+    const { times: pieces, behind, end } = await live(+new URLSearchParams(location.search).get("live") || 60), ms = x => `${Math.round(x)} ms`;
+    row("Live: work for each 0.52 s of sound", ms(middle(pieces)));
+    row("Live: the slowest piece", ms(Math.max(...pieces)));
+    row("Live: the last 20 pieces", ms(middle(pieces.slice(-20))));       // slower than the others if the phone gets warm
+    row("Live: behind the reciter at the end", ms(behind));
+    row("Live: wait after the end", ms(end));
     // Only Chrome can say how much memory the page uses. It can take up to 20 seconds.
     say("Measuring memory…"); step("measuring memory");
     const memory = await Promise.race([performance.measureUserAgentSpecificMemory?.().catch(() => null), new Promise(r => setTimeout(r, 30000))]);
