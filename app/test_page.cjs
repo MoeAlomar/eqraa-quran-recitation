@@ -160,6 +160,19 @@ const type = p => p.endsWith(".js") ? "text/javascript" : p.endsWith(".json") ? 
   await p.evaluate(() => fails(new Error("test")));
   await failed(p);
   assert.ok(await p.isVisible("#extra"));
+  await p.click("#next");                     // another ayah doesn't take the recording away, and leaving asks first
+  assert.ok(await p.isVisible("#extra") && await p.evaluate(() => document.getElementById("play").src.startsWith("blob:")));
+  const leaving = p => p.evaluate(() => !dispatchEvent(new Event("beforeunload", { cancelable: true })));
+  assert.ok(await leaving(p));
+  // A long wait after stopping shows how far it is.
+  p = await open(loading);
+  await p.waitForSelector("#rec:not([disabled])");
+  assert.equal(await leaving(p), false);
+  await p.evaluate(h => { eqraa.pick(112, 1); window.heard = h; window.seen = []; new MutationObserver(() => seen.push(document.getElementById("say").textContent)).observe(document.getElementById("say"), { childList: true });
+    const ear = eqraa.liveColours(16000); for (let k = 0; k < 20; k++) ear.hear(new Float32Array(8320)); window.end = ear.finish(); loaded(); }, flat);
+  assert.ok(await p.evaluate(() => end));
+  assert.deepEqual(await p.evaluate(() => seen.filter(t => t.includes("٪")).length > 5 && [seen.find(t => t.includes("٪")), seen.findLast(t => t.includes("٪"))]), ["أراجع تلاوتك… ٥٪", "أراجع تلاوتك… ١٠٠٪"]);
+  assert.equal(await leaving(p), false);
   // The microphone is refused while loading: the message stays, and one can try again.
   p = await open(() => { window.gate = new Promise(r => { window.loaded = r; }); navigator.mediaDevices.getUserMedia = async () => { throw new DOMException("", "NotAllowedError"); }; });
   await p.click("#rec");

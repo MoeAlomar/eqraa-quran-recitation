@@ -136,7 +136,8 @@ function pickAyat(from, to) {
 }
 function clear() {
   last = null;
-  $("result").hidden = $("extra").hidden = $("why").hidden = true;
+  $("result").hidden = $("why").hidden = true;
+  $("extra").hidden = !(broken && url);         // without the model the recording can't be made again on this page, so it stays
   $("play").pause();
   draw();
   const { s, from, to } = range();
@@ -237,7 +238,7 @@ const PIECE = 8320, QUIET = 20, LATE = 5;       // samples per turn (0.52 s); ro
 function liveColours(rate) {
   const all = chosen(), words = [...$("text").querySelectorAll(".w")];
   let ear, slower, pieces = [], next = 0, left = 0;        // pieces: as the microphone gave them. From `next` on, `left` samples still wait
-  let waiting = [], count = 0, stopped = false, ended = false, working = null;
+  let waiting = [], count = 0, stopped = false, ended = false, rest = 0, working = null;       // rest: samples still waiting when the reciter stopped
   let least = 0;                    // the least that we were behind since the model was ready
   const behind = () => count + left * 16000 / rate;
   const started = loadingEnded.then(() => {
@@ -278,6 +279,7 @@ function liveColours(rate) {
         waiting = [x.slice(PIECE)]; count -= PIECE;
         const now = await ear.push(x.subarray(0, PIECE));
         if (!ended) show(now);
+        else if (rest > LATE * 16000) say(`أراجع تلاوتك… ${digits(Math.floor(100 * (1 - behind() / rest)))}٪`);     // a long wait shows how far it is
         await new Promise(r => setTimeout(r));          // let the page draw
       }
     } catch (e) { stopped = true; console.error(e); }
@@ -297,7 +299,7 @@ function liveColours(rate) {
     async stop() { stopped = true; if (ear) { await working; ear.close(); } },
     // The rest of the sound, then everything that was heard. Null if live listening gave up: then check() listens to the recording.
     async finish() {
-      ended = true;
+      ended = true; rest = behind();
       await started;
       await working;
       if (stopped) { ear?.close(); return null; }
@@ -372,6 +374,8 @@ $("rec").onclick = async () => {
   }
   $("rec").disabled = !!broken && !mic;
 };
+// Leaving would lose a recording that the model hasn't checked. The browser asks first, in its own words.
+addEventListener("beforeunload", e => { if (!ready && (url || mic)) e.preventDefault(); });
 $("tajweed").onchange = () => { if (!mic && last) { $("why").hidden = true; draw(); } };
 $("sura").onchange = () => pickSura(+$("sura").value);
 $("from").onchange = () => pickAyat(+$("from").value, +$("to").value);
