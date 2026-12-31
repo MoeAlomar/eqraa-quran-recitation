@@ -114,3 +114,8 @@ test("live colours don't stop when something else is said first", () => {
     for (let k = 1; k < 30; k += 4) live(a.want, a.word, before + a.want.slice(0, k), { ...a, vowels: { want: a.vowels, said: [] } });
   }
 });
+test("start in the middle of the chosen ayat, then skip ahead: what comes before isn't red", () => {
+  const sura = read("ayat.json")[0].ayat, a = join(sura), at = n => join(sura.slice(0, n)).want.length;
+  const said = [a.want, a.vowels].map(x => [...x.slice(at(3), at(4)), ...x.slice(at(6), at(7))]);
+  assert.ok(check(a.want, a.word, said[0].join(""), { ...a, vowels: { want: a.vowels, said: said[1] } }).words.size < 10);
+});

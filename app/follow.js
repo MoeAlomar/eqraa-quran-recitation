@@ -62,7 +62,7 @@ export function follow(want, word, said, ends = [], open = false, middle = true)
   const end = i;
   while (step[j * w + i]) {
     const h = step[j * w + i], before = from[j * w + i];
-    if (h === START) return i < end ? { steps: steps.reverse(), start: i, end } : follow(want, word, said, [], open, false);
+    if (h === START) return i < end ? { steps: steps.reverse(), start: i, end } : follow(want, word, said, [], open, middle && ends.length > 0);
     steps.push(h === BACK ? "back" : h === MISSING ? [i - 1, null] : h === EXTRA ? [null, said[j - 1]] : [i - 1, said[j - 1], j - 1]);
     if (h === PAIR || h === EXTRA) j--;
     i = before;
