@@ -8,7 +8,7 @@
 import { CODE, check } from "./check.mjs";
 
 const BIGGEST = 4_300_000;       // bytes in one upload. The page sends at most about 4.2 million.
-const BIGGEST_MESSAGE = 7_100_000; // with one picture of up to 7 million
+const BIGGEST_MESSAGE = 50_000;
 const MOST_NOTES = 8_000;        // then uploads stop, so nobody can fill the storage. 8,000 uploads are at most 34 GB.
 const NOTE = new TextEncoder().encode("\n");
 const say = (status, body = "") => new Response(status === 204 ? null : body, { status, headers: { "Cache-Control": "no-store" } });
@@ -58,15 +58,12 @@ async function message(request, send) {
   if (+request.headers.get("content-length") > BIGGEST_MESSAGE) return say(413, "The message is too big");
   const form = await request.formData(), word = (name, most) => `${form.get(name) ?? ""}`.trim().slice(0, most);
   if (word("website", 1)) return say(201);                     // people can't see this field. Only spam programs fill it.
-  const title = word("title", 120).replace(/\s+/g, " "), text = word("message", 3000), email = word("email", 200), ayah = word("ayah", 7), picture = form.get("picture");
+  const title = word("title", 120).replace(/\s+/g, " "), text = word("message", 3000), email = word("email", 200), ayah = word("ayah", 7);
   if (!Object.hasOwn(KINDS, word("kind", 20)) || !title || !text) return say(422, "Something is missing");
   if (email && !/^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/.test(email)) return say(422, "The email address is wrong");
-  const type = picture?.type?.match(/^image\/(png|jpe?g|webp|heic|heif|gif)$/)?.[1];
-  if (picture?.size && (!type || picture.size > 7_000_000)) return say(422, "The picture can't be used");
   await send({ from: { email: "support@eqraa.website", name: "إقرأ" }, subject: `${KINDS[word("kind", 20)]}: ${title}`,
     text: `${text}\n${ayah && `\nالآية: ${ayah}`}${email && `\nالبريد: ${email}`}`,
-    ...(email && { replyTo: email }),
-    ...(picture?.size && { attachments: [{ filename: `screenshot.${type}`, type: `image/${type}`, disposition: "attachment", content: await picture.arrayBuffer() }] }) });
+    ...(email && { replyTo: email }) });
   return say(201);
 }
 

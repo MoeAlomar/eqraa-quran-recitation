@@ -104,7 +104,6 @@ html[dir=rtl] #code { text-align:end; }
 #contact form > div { display:grid; gap:.4rem; }
 #contact .main { background:var(--indigo); color:#fff; }
 #contact textarea { min-height:7rem; resize:vertical; display:block; }
-#contact [type=file] { font:inherit; font-size:.95rem; max-width:100%; }
 #contact [type=email] { direction:ltr; }
 #contact .trap { display:none; }
 #contactSay:empty { display:none; } #contactSay { font-weight:600; }
@@ -197,7 +196,6 @@ html[dir=rtl] #code { text-align:end; }
     <div><label for="contactSubject" data-t="contact_subject"></label><input id="contactSubject" name="title" class="field" maxlength="120" pattern=".*\S.*" required></div>
     <div><label for="contactMessage" data-t="contact_message"></label><textarea id="contactMessage" name="message" class="field" maxlength="3000" required></textarea></div>
     <div><label for="contactEmail" data-t="contact_email"></label><input id="contactEmail" name="email" type="email" class="field" maxlength="200" autocomplete="email"></div>
-    <div><label for="contactPicture" data-t="contact_picture"></label><input id="contactPicture" name="picture" type="file" accept="image/*"></div>
     <div><button id="contactSend" class="main" data-t="contact_send"></button><p id="contactSay" role="status"></p></div>
   </form>
 </section>
@@ -475,18 +473,15 @@ $("share").onclick = async () => {
 $("contact").hidden = !ONLINE;
 $("contact").firstElementChild.onsubmit = async e => {
   e.preventDefault();
-  const form = e.target, {kind, title, message, email, picture, ayah} = form.elements, tell = key => { $("contactSay").textContent = t(key); };
+  const form = e.target, {kind, title, message, email, ayah} = form.elements, tell = key => { $("contactSay").textContent = t(key); };
   for (const [bad, key, field] of [[!kind.value, "contact_missing", kind[0]], [!title.value.trim(), "contact_missing", title],
-      [!message.value.trim(), "contact_missing", message], [!email.validity.valid, "contact_bad_email", email],
-      [picture.files[0]?.size > 7_000_000, "contact_big", picture]])                   // the receiver takes no more
+      [!message.value.trim(), "contact_missing", message], [!email.validity.valid, "contact_bad_email", email]])
     if (bad) { tell(key); return field.focus(); }
   const id = $("recite").hidden ? "" : clips[at].id;                                   // the ayah on the screen: 055046 is 55:46
   ayah.value = id && `${+id.slice(0, 3)}:${+id.slice(3)}`;
-  const data = new FormData(form);
-  if (!picture.files[0]) data.delete("picture");
   $("contactSend").disabled = true; tell("contact_sending");
   let ok = false;
-  try { ok = (await fetch("/message", {method: "POST", body: data})).ok; } catch {}
+  try { ok = (await fetch("/message", {method: "POST", body: new FormData(form)})).ok; } catch {}
   $("contactSend").disabled = false; tell(ok ? "contact_sent" : "contact_failed");
   if (ok) form.reset();                                                                // what they wrote stays if it failed
 };

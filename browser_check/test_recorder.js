@@ -67,9 +67,9 @@ async function finished() {
 let sent = 0;
 
 // Write to us with the form under every screen.
-async function write(ayah, picture) {
+async function write(ayah) {
   const say = () => page.textContent("#contactSay"), words = key => page.evaluate(key => t(key), key), send = () => page.click("#contactSend");
-  await page.evaluate(() => { const real = fetch; window.fetch = (...a) => { window.fetch = real; window.posted = Object.fromEntries([...a[1].body].map(([k, v]) => [k, v.name ?? v])); return real(...a); }; });
+  await page.evaluate(() => { const real = fetch; window.fetch = (...a) => { window.fetch = real; window.posted = Object.fromEntries(a[1].body); return real(...a); }; });
   await send();
   assert.equal(await say(), await words("contact_missing"));
   await page.click("#contact .choices label:nth-child(2)");
@@ -79,15 +79,9 @@ async function write(ayah, picture) {
   await send();
   assert.equal(await say(), await words("contact_bad_email"));
   await page.fill("#contactEmail", "");                                       // it may stay empty
-  if (picture) {
-    await page.setInputFiles("#contactPicture", { name: "big.png", mimeType: "image/png", buffer: Buffer.alloc(7_000_001) });
-    await send();
-    assert.equal(await say(), await words("contact_big"));
-    await page.setInputFiles("#contactPicture", { name: "screen.png", mimeType: "image/png", buffer: Buffer.alloc(1000, 1) });
-  }
   await send();
   await page.waitForFunction(() => $("contactSay").textContent === t("contact_sent"));
-  assert.deepEqual(await page.evaluate(() => posted), { ayah, website: "", kind: "suggestion", title: "عنوان", message: "تفاصيل", email: "", ...(picture && { picture: "screen.png" }) });
+  assert.deepEqual(await page.evaluate(() => posted), { ayah, website: "", kind: "suggestion", title: "عنوان", message: "تفاصيل", email: "" });
   assert.equal(await page.inputValue("#contactMessage"), "");
   const sent = requests.filter(r => r.startsWith("POST"));
   assert.equal(sent.at(-1), `POST ${server}message`);
@@ -136,7 +130,7 @@ for (let i = 0; i < 10; i++) {                             // the counter goes t
   assert.equal(await page.textContent("#text"), await page.evaluate(id => PAGE.ayat[id], c.id));
   assert.equal(await page.textContent("#place"), await page.evaluate(([k, n]) => t(k, { n }), [i < 8 ? "place" : "place_more", i + 1]));
   if (i === 1 && server) {                                 // the recordings are still there after writing to us
-    await write(`${+c.id.slice(0, 3)}:${+c.id.slice(3)}`, true);
+    await write(`${+c.id.slice(0, 3)}:${+c.id.slice(3)}`);
     assert.deepEqual(await page.evaluate(() => [takes.size, at]), [1, 1]);
   }
   await page.click("#rec");

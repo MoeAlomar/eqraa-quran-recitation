@@ -85,22 +85,21 @@ test("nothing can be listed or downloaded, and a broken storage gives an error t
   assert.equal(await send({ list: async () => { throw new Error("down"); } }, zip()), 502);
   console.error = log;
 });
-test("a message becomes one email, and only a picture may come with it", async () => {
-  const post = async (change = {}, picture) => {
+test("a message becomes one email", async () => {
+  const post = async (change = {}) => {
     const form = new FormData(), mails = [];
     for (const [k, v] of Object.entries({ kind: "question", title: "عنوان", message: "تفاصيل", email: "", ayah: "", website: "", ...change })) form.set(k, v);
-    if (picture) form.set("picture", picture);
     const answer = await receive(new Request("https://eqraa.website/message", { method: "POST", body: form }), memory(), async mail => mails.push(mail));
     return [answer.status, mails];
   };
-  const [status, [mail]] = await post({ email: "someone@example.com", ayah: "55:46", title: "a\nBcc: b" }, new File(["abc"], "../x.html", { type: "image/png" }));
+  const [status, [mail]] = await post({ email: "someone@example.com", ayah: "55:46", title: "a\nBcc: b" });
   assert.equal(status, 201);
   assert.deepEqual([mail.subject, mail.replyTo, mail.text], ["استفسار: a Bcc: b", "someone@example.com", "تفاصيل\n\nالآية: 55:46\nالبريد: someone@example.com"]);
-  assert.deepEqual([mail.attachments[0].filename, mail.attachments[0].content.byteLength], ["screenshot.png", 3]);
   const [, [plain]] = await post();
-  assert.deepEqual([plain.text, "replyTo" in plain, "attachments" in plain], ["تفاصيل\n", false, false]);
+  assert.deepEqual([plain.text, "replyTo" in plain], ["تفاصيل\n", false]);
   for (const bad of [{ kind: "toString" }, { title: " " }, { message: "" }, { email: "a@b" }, { email: "a@b.co, c@d.co" }]) assert.deepEqual(await post(bad), [422, []]);
-  assert.deepEqual(await post({}, new File(["<script>"], "x.png", { type: "image/svg+xml" })), [422, []]);
+  const big = new Request("https://eqraa.website/message", { method: "POST", body: "x", headers: { "content-length": "60000" } });
+  assert.equal((await receive(big, memory())).status, 413);
   assert.deepEqual(await post({ website: "x" }), [201, []]);                 // a spam program thinks it worked
   const failing = await receive(new Request("https://eqraa.website/message", { method: "POST", body: (() => { const f = new FormData(); f.set("kind", "question"); f.set("title", "a"); f.set("message", "b"); return f; })() }), memory(), async () => { throw new Error("no email"); });
   assert.equal(failing.status, 502);                                         // the page then says it wasn't sent
