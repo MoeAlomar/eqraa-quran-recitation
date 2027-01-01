@@ -3,25 +3,28 @@
 The volunteers' page, and the small receiver that keeps their recordings.
 
 ```
-phone <--the page-- Netlify (eqraa.website)
-phone --small zips--> receive.mjs on Netlify --> private Hugging Face bucket --> our PC
+phone <--the page-- Cloudflare (eqraa.website)
+phone --small zips--> worker.mjs on Cloudflare --> private Hugging Face bucket --> our PC
+phone --a message---> worker.mjs on Cloudflare --> email
 ```
 
-- **`functions/recordings.mjs`** is the Netlify function. Only it knows the key to the bucket. The page never sees it.
-- **`receive.mjs`** answers the page: it takes recordings, deletes one by its code, and says how many recordings each ayah has. It has no address for listing or downloading recordings.
+- **`worker.mjs`** runs on Cloudflare (a Worker). Only it knows the key to the bucket. The page never sees it. A free Worker gets 10 ms of computing for each request, and saving one upload takes about 130 ms, so the work runs in a Durable Object, which gets 30 seconds and is also free.
+- **`receive.mjs`** answers the page: it takes recordings, deletes one by its code, says how many recordings each ayah has, and turns a message from the form into an email. It has no address for listing or downloading recordings.
 - **`check.mjs`** accepts only what our page makes: the right clip names, at most 30 clips, WAV format and lengths, and a tick on the current policy.
+- **`gearhash.mjs`** replaces one package of the Hugging Face library that Cloudflare can't run.
 - **`fetch.py`** copies the recordings to the PC, and applies deletions there too.
 
-One person's clips travel in zips of up to 4 MB, because Netlify takes about 4.5 MB in one request. Small pieces also suit slow phones.
+One person's clips travel in zips of up to 4 MB. Small pieces suit slow phones.
 We use a bucket and not a dataset, because a dataset keeps old versions. A file deleted from a bucket is gone.
 
 ## Put it online
 
 1. On Hugging Face, create a **private** bucket, and a fine-grained access token that can write to that bucket only.
-2. In the Netlify project, set `HF_BUCKET` (`name/bucket`) and `HF_TOKEN` (as a secret). The key never goes in the code.
-3. Link the project to this repository, with `main` as the production branch.
+2. In Cloudflare, create a Worker from this repository, with `collect` as its folder and `npx wrangler deploy` as the deploy command. `wrangler.jsonc` holds the settings.
+3. In the Worker's settings, add two secrets: `HF_TOKEN`, and `SUPPORT_INBOX`, the inbox that gets the messages. They never go in the code.
+4. For the emails, the domain must be on Cloudflare with Email Routing on, and `SUPPORT_INBOX` must be a verified destination address.
 
-Every push to `main` that changes the page or the receiver then goes online by itself. The free plan gives 300 credits a month and each such deploy costs 15, so `netlify.toml` skips all other pushes.
+The free plan allows 100,000 requests a day to the Worker. Showing the page itself is free and has no limit.
 
 ## Get the recordings
 

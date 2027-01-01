@@ -66,7 +66,7 @@ async function finished() {
 }
 let sent = 0;
 
-// Write to us with the form under every screen. Online, Netlify's forms service takes the message.
+// Write to us with the form under every screen.
 async function write(ayah, picture) {
   const say = () => page.textContent("#contactSay"), words = key => page.evaluate(key => t(key), key), send = () => page.click("#contactSend");
   await page.evaluate(() => { const real = fetch; window.fetch = (...a) => { window.fetch = real; window.posted = Object.fromEntries([...a[1].body].map(([k, v]) => [k, v.name ?? v])); return real(...a); }; });
@@ -87,10 +87,10 @@ async function write(ayah, picture) {
   }
   await send();
   await page.waitForFunction(() => $("contactSay").textContent === t("contact_sent"));
-  assert.deepEqual(await page.evaluate(() => posted), { "form-name": "contact", ayah, website: "", kind: "suggestion", title: "عنوان", message: "تفاصيل", email: "", ...(picture && { picture: "screen.png" }) });
+  assert.deepEqual(await page.evaluate(() => posted), { ayah, website: "", kind: "suggestion", title: "عنوان", message: "تفاصيل", email: "", ...(picture && { picture: "screen.png" }) });
   assert.equal(await page.inputValue("#contactMessage"), "");
   const sent = requests.filter(r => r.startsWith("POST"));
-  assert.equal(sent.at(-1), `POST ${server}`);
+  assert.equal(sent.at(-1), `POST ${server}message`);
   requests.splice(requests.lastIndexOf(sent.at(-1)), 1);                      // the counts below are of recordings only
 }
 
@@ -185,7 +185,7 @@ assert.ok(split.sizes.every(n => n < 4_300_000));
 if (server) {                                             // one set from each device
   await shot("5b-sent-ar");
   await write("");
-  const working = server;
+  const working = `${server}message`;
   await page.route(working, route => route.abort());        // no connection: what they wrote stays
   await page.click("#contact .choices label"); await page.fill("#contactSubject", "a"); await page.fill("#contactMessage", "b"); await page.click("#contactSend");
   await page.waitForFunction(() => $("contactSay").textContent === t("contact_failed"));

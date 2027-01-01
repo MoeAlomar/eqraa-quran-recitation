@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { Hasher as Theirs } from "gearhash-jit";
+import { Hasher as Ours } from "./gearhash.mjs";
 import { receive } from "./receive.mjs";
 import { memory } from "./local.mjs";
 import text from "../fast_test/volunteer_text.json" with { type: "json" };
@@ -81,4 +84,35 @@ test("nothing can be listed or downloaded, and a broken storage gives an error t
   const log = console.error; console.error = () => {};
   assert.equal(await send({ list: async () => { throw new Error("down"); } }, zip()), 502);
   console.error = log;
+});
+test("a message becomes one email, and only a picture may come with it", async () => {
+  const post = async (change = {}, picture) => {
+    const form = new FormData(), mails = [];
+    for (const [k, v] of Object.entries({ kind: "question", title: "عنوان", message: "تفاصيل", email: "", ayah: "", website: "", ...change })) form.set(k, v);
+    if (picture) form.set("picture", picture);
+    const answer = await receive(new Request("https://eqraa.website/message", { method: "POST", body: form }), memory(), async mail => mails.push(mail));
+    return [answer.status, mails];
+  };
+  const [status, [mail]] = await post({ email: "someone@example.com", ayah: "55:46", title: "a\nBcc: b" }, new File(["abc"], "../x.html", { type: "image/png" }));
+  assert.equal(status, 201);
+  assert.deepEqual([mail.subject, mail.replyTo, mail.text], ["استفسار: a Bcc: b", "someone@example.com", "تفاصيل\n\nالآية: 55:46\nالبريد: someone@example.com"]);
+  assert.deepEqual([mail.attachments[0].filename, mail.attachments[0].content.byteLength], ["screenshot.png", 3]);
+  const [, [plain]] = await post();
+  assert.deepEqual([plain.text, "replyTo" in plain, "attachments" in plain], ["تفاصيل\n", false, false]);
+  for (const bad of [{ kind: "toString" }, { title: " " }, { message: "" }, { email: "a@b" }, { email: "a@b.co, c@d.co" }]) assert.deepEqual(await post(bad), [422, []]);
+  assert.deepEqual(await post({}, new File(["<script>"], "x.png", { type: "image/svg+xml" })), [422, []]);
+  assert.deepEqual(await post({ website: "x" }), [201, []]);                 // a spam program thinks it worked
+  const failing = await receive(new Request("https://eqraa.website/message", { method: "POST", body: (() => { const f = new FormData(); f.set("kind", "question"); f.set("title", "a"); f.set("message", "b"); return f; })() }), memory(), async () => { throw new Error("no email"); });
+  assert.equal(failing.status, 502);                                         // the page then says it wasn't sent
+});
+test("our gear hash cuts exactly where the package does", () => {
+  for (const mask of [0xffffn << 48n, 0xff0000000000n, 0x3ffn]) {
+    const ours = new Ours(mask), theirs = new Theirs(mask), bytes = randomBytes(1_000_000);
+    for (let at = 0, n; at < bytes.length; at += n) {
+      const piece = bytes.subarray(at, at + 50_000), cut = theirs.nextMatch(piece);
+      assert.equal(ours.nextMatch(piece), cut);
+      if (cut > 0 && at % 2) { ours.resetHash(); theirs.resetHash(); }
+      n = cut > 0 ? cut : piece.length;
+    }
+  }
 });

@@ -16,6 +16,7 @@ scores_*/
 # Browser check: the runtime it downloads
 node_modules/
 
-# The volunteers' page on Netlify
+# The volunteers' page on Cloudflare
 collect/site/
-.netlify
+.wrangler/
+.dev.vars

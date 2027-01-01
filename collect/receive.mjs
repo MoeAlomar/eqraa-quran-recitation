@@ -1,4 +1,4 @@
-// Answers the volunteers' page: /upload, /counts and /recordings/CODE. The page sends one person's clips in a few small zips.
+// Answers the volunteers' page: /upload, /counts, /recordings/CODE and /message. The page sends one person's clips in a few small zips.
 //
 // The store holds two kinds of files:
 //   recordings/CODE/1-of-3.zip          what the page sent
@@ -7,7 +7,8 @@
 // There is no way to list or download recordings through here.
 import { CODE, check } from "./check.mjs";
 
-const BIGGEST = 4_300_000;       // bytes in one upload. Netlify's own limit is about 4.5 million.
+const BIGGEST = 4_300_000;       // bytes in one upload. The page sends at most about 4.2 million.
+const BIGGEST_MESSAGE = 7_100_000; // with one picture of up to 7 million
 const MOST_NOTES = 8_000;        // then uploads stop, so nobody can fill the storage. 8,000 uploads are at most 34 GB.
 const NOTE = new TextEncoder().encode("\n");
 const say = (status, body = "") => new Response(status === 204 ? null : body, { status, headers: { "Cache-Control": "no-store" } });
@@ -39,8 +40,7 @@ async function upload(request, url, store) {
 async function counts(store) {
   const seen = new Set(read(await store.list("index")).flatMap(x => x.ayat.map(id => `${x.code} ${id}`))), sum = {};
   for (const x of seen) { const id = x.split(" ")[1]; sum[id] = (sum[id] ?? 0) + 1; }
-  // Netlify keeps the answer for 5 minutes, so many visitors don't mean many listings.
-  return Response.json(sum, { headers: { "Cache-Control": "no-store", "Netlify-CDN-Cache-Control": "public, max-age=300" } });
+  return Response.json(sum, { headers: { "Cache-Control": "no-store" } });
 }
 
 async function remove(code, store) {
@@ -52,11 +52,30 @@ async function remove(code, store) {
   return say(204);
 }
 
-export async function receive(request, store) {
+// The form under every screen: one message becomes one email to us.
+const KINDS = { complaint: "شكوى", suggestion: "اقتراح", question: "استفسار" };
+async function message(request, send) {
+  if (+request.headers.get("content-length") > BIGGEST_MESSAGE) return say(413, "The message is too big");
+  const form = await request.formData(), word = (name, most) => `${form.get(name) ?? ""}`.trim().slice(0, most);
+  if (word("website", 1)) return say(201);                     // people can't see this field. Only spam programs fill it.
+  const title = word("title", 120).replace(/\s+/g, " "), text = word("message", 3000), email = word("email", 200), ayah = word("ayah", 7), picture = form.get("picture");
+  if (!Object.hasOwn(KINDS, word("kind", 20)) || !title || !text) return say(422, "Something is missing");
+  if (email && !/^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/.test(email)) return say(422, "The email address is wrong");
+  const type = picture?.type?.match(/^image\/(png|jpe?g|webp|heic|heif|gif)$/)?.[1];
+  if (picture?.size && (!type || picture.size > 7_000_000)) return say(422, "The picture can't be used");
+  await send({ from: { email: "support@eqraa.website", name: "إقرأ" }, subject: `${KINDS[word("kind", 20)]}: ${title}`,
+    text: `${text}\n${ayah && `\nالآية: ${ayah}`}${email && `\nالبريد: ${email}`}`,
+    ...(email && { replyTo: email }),
+    ...(picture?.size && { attachments: [{ filename: `screenshot.${type}`, type: `image/${type}`, disposition: "attachment", content: await picture.arrayBuffer() }] }) });
+  return say(201);
+}
+
+export async function receive(request, store, send) {
   const url = new URL(request.url), { method } = request, code = url.pathname.match(/^\/recordings\/(\w+)$/)?.[1];
   try {
     if (method === "POST" && url.pathname === "/upload") return await upload(request, url, store);
     if (method === "GET" && url.pathname === "/counts") return await counts(store);
+    if (method === "POST" && url.pathname === "/message") return await message(request, send);
     if (method === "DELETE" && code) return await remove(code, store);
     return say(404);
   } catch (e) {
