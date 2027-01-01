@@ -7,6 +7,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1c2f66">
 <title>Eqraa | إقرأ</title>
+<meta name="description" content="اقرأ 8 آيات قصيرة من جوالك، وساعدنا في بناء أداة تعين على مراجعة القرآن.">
+<meta property="og:title" content="ساعدنا بتلاوتك">
+<meta property="og:description" content="اقرأ 8 آيات قصيرة من جوالك، وساعدنا في بناء أداة تعين على مراجعة القرآن.">
+<meta property="og:url" content="https://eqraa.website/">
 <!-- Fonts, all under the SIL Open Font License 1.1 (https://openfontlicense.org): Amiri Quran, Reem Kufi, Readex Pro.
      The full notices are in fast_test/fonts/LICENSES.txt of the project. -->
 <style>
@@ -92,6 +96,18 @@ html[dir=rtl] #code { text-align:end; }
 .field { font:inherit; padding:.5rem .8rem; border:1.5px solid #8d9cc4; border-radius:.6rem; width:100%; background:#fff; color:var(--deep); }
 #removeCode { font:600 1.4rem Body; letter-spacing:.12em; text-transform:uppercase; }
 #credit { margin-top:1.2rem; }
+
+/* writing to us: under every screen */
+.reciting main { min-height:calc(100dvh - 4.2rem); }      /* its title shows at the bottom, so people know it is there */
+#contact { background:#fff; color:var(--deep); padding:1.1rem 1.25rem max(2rem, env(safe-area-inset-bottom)); }
+#contact form { max-width:31.5rem; margin:0 auto; display:grid; gap:1.2rem; }
+#contact form > div { display:grid; gap:.4rem; }
+#contact .main { background:var(--indigo); color:#fff; }
+#contact textarea { min-height:7rem; resize:vertical; display:block; }
+#contact [type=file] { font:inherit; font-size:.95rem; max-width:100%; }
+#contact [type=email] { direction:ltr; }
+#contact .trap { display:none; }
+#contactSay:empty { display:none; } #contactSay { font-weight:600; }
 @media (max-height:42rem) { #rec { width:7rem; height:7rem; } #text { line-height:2; } }
 @media (prefers-reduced-motion:reduce) { #rec .voice { transition:none; } }
 </style>
@@ -167,6 +183,26 @@ html[dir=rtl] #code { text-align:end; }
   <p id="credit" class="small"><span data-t="private"></span> <span data-t="credit"></span></p>
   <audio id="play" hidden></audio>
 </main>
+
+<!-- Netlify finds this form when it publishes the page. It keeps the messages and emails them to us. -->
+<section id="contact" aria-labelledby="contactTitle">
+  <form name="contact" method="post" data-netlify="true" netlify-honeypot="website" novalidate>
+    <input type="hidden" name="form-name" value="contact">
+    <input type="hidden" name="ayah">
+    <label class="trap">Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label>
+    <div><h2 id="contactTitle" data-t="contact_title"></h2><p data-t="contact_intro"></p></div>
+    <fieldset><legend data-t="contact_kind"></legend><div class="choices">
+      <label><input type="radio" name="kind" value="complaint" required><span data-t="contact_complaint"></span></label>
+      <label><input type="radio" name="kind" value="suggestion"><span data-t="contact_suggestion"></span></label>
+      <label><input type="radio" name="kind" value="question"><span data-t="contact_question"></span></label>
+    </div></fieldset>
+    <div><label for="contactSubject" data-t="contact_subject"></label><input id="contactSubject" name="title" class="field" maxlength="120" pattern=".*\S.*" required></div>
+    <div><label for="contactMessage" data-t="contact_message"></label><textarea id="contactMessage" name="message" class="field" maxlength="3000" required></textarea></div>
+    <div><label for="contactEmail" data-t="contact_email"></label><input id="contactEmail" name="email" type="email" class="field" maxlength="200" autocomplete="email"></div>
+    <div><label for="contactPicture" data-t="contact_picture"></label><input id="contactPicture" name="picture" type="file" accept="image/*"></div>
+    <div><button id="contactSend" class="main" data-t="contact_send"></button><p id="contactSay" role="status"></p></div>
+  </form>
+</section>
 <script>
 // The microphone, WAV and zip code shared by all recording pages. build.py copies it into each page.
 // Raw samples, not MediaRecorder: its lossy compression could blur saad and seen.
@@ -254,7 +290,7 @@ function zip(files) {               // plain zip with no compression
 }
 const PAGE = {
  "text": {
-  "version": "14",
+  "version": "15",
   "arabic_checked": true,
   "contact": "",
   "title": {
@@ -298,6 +334,74 @@ const PAGE = {
   "questions": {
    "en": "Questions? Write to {c}",
    "ar": "لأي سؤال، راسلنا على {c}"
+  },
+  "contact_title": {
+   "en": "A problem, a suggestion or a question?",
+   "ar": "عندك ملاحظة أو استفسار؟"
+  },
+  "contact_intro": {
+   "en": "Write to us here and it reaches us directly.",
+   "ar": "اكتب لنا هنا، وستصلنا رسالتك مباشرة."
+  },
+  "contact_kind": {
+   "en": "Type of message",
+   "ar": "نوع الرسالة"
+  },
+  "contact_complaint": {
+   "en": "Complaint",
+   "ar": "شكوى"
+  },
+  "contact_suggestion": {
+   "en": "Suggestion",
+   "ar": "اقتراح"
+  },
+  "contact_question": {
+   "en": "Question",
+   "ar": "استفسار"
+  },
+  "contact_subject": {
+   "en": "Title",
+   "ar": "العنوان"
+  },
+  "contact_message": {
+   "en": "Details",
+   "ar": "التفاصيل"
+  },
+  "contact_email": {
+   "en": "Your email, if you want a reply (optional)",
+   "ar": "بريدك الإلكتروني إن أردت ردًّا (اختياري)"
+  },
+  "contact_picture": {
+   "en": "Screenshot (optional)",
+   "ar": "صورة للشاشة (اختياري)"
+  },
+  "contact_send": {
+   "en": "Send the message",
+   "ar": "إرسال الرسالة"
+  },
+  "contact_sending": {
+   "en": "Sending…",
+   "ar": "جارٍ الإرسال…"
+  },
+  "contact_sent": {
+   "en": "Thank you, your message has reached us.",
+   "ar": "شكرًا لك، وصلتنا رسالتك."
+  },
+  "contact_missing": {
+   "en": "Choose the type, and write a title and the details.",
+   "ar": "اختر نوع الرسالة، واكتب العنوان والتفاصيل."
+  },
+  "contact_bad_email": {
+   "en": "Check the email address, or leave it empty.",
+   "ar": "تأكد من البريد الإلكتروني، أو اتركه فارغًا."
+  },
+  "contact_big": {
+   "en": "This picture is too big. Choose one under 7 MB, or send without it.",
+   "ar": "الصورة كبيرة جدًا. اختر صورة أصغر من 7 ميجابايت، أو أرسل بدونها."
+  },
+  "contact_failed": {
+   "en": "The message wasn't sent. Check your connection and try again.",
+   "ar": "لم تُرسل الرسالة. تأكد من اتصالك وحاول مرة أخرى."
   },
   "agree": {
    "en": "I have read the policy and I agree.",
@@ -3857,6 +3961,7 @@ function setLanguage(l) {
   $("language").textContent = lang === "ar" ? "English" : "العربية";
   $("language").lang = lang === "ar" ? "en" : "ar";
   document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
+  $("contactSay").textContent = "";
   for (const id of QUESTIONS) {
     $(id).firstChild.textContent = T[id][lang];
     $(id).querySelectorAll("span").forEach(s => s.textContent = T[id].choices[s.dataset.choice][lang]);
@@ -4075,6 +4180,25 @@ $("share").onclick = async () => {
     saved = true; sent = "saved";
   }
   showSend();
+};
+// ---- writing to us
+$("contact").hidden = !ONLINE;
+$("contact").firstElementChild.onsubmit = async e => {
+  e.preventDefault();
+  const form = e.target, {kind, title, message, email, picture, ayah} = form.elements, tell = key => { $("contactSay").textContent = t(key); };
+  for (const [bad, key, field] of [[!kind.value, "contact_missing", kind[0]], [!title.value.trim(), "contact_missing", title],
+      [!message.value.trim(), "contact_missing", message], [!email.validity.valid, "contact_bad_email", email],
+      [picture.files[0]?.size > 7_000_000, "contact_big", picture]])                   // Netlify takes at most 8 MB
+    if (bad) { tell(key); return field.focus(); }
+  const id = $("recite").hidden ? "" : clips[at].id;                                   // the ayah on the screen: 055046 is 55:46
+  ayah.value = id && `${+id.slice(0, 3)}:${+id.slice(3)}`;
+  const data = new FormData(form);
+  if (!picture.files[0]) data.delete("picture");
+  $("contactSend").disabled = true; tell("contact_sending");
+  let ok = false;
+  try { ok = (await fetch("/", {method: "POST", body: data})).ok; } catch {}
+  $("contactSend").disabled = false; tell(ok ? "contact_sent" : "contact_failed");
+  if (ok) form.reset();                                                                // what they wrote stays if it failed
 };
 $("removeOpen").onclick = () => { const b = $("removeBox"); b.hidden = !b.hidden; $("removeOpen").setAttribute("aria-expanded", !b.hidden); if (!b.hidden) $("removeCode").focus(); };
 $("remove").onsubmit = async e => {

@@ -66,9 +66,39 @@ async function finished() {
 }
 let sent = 0;
 
+// Write to us with the form under every screen. Online, Netlify's forms service takes the message.
+async function write(ayah, picture) {
+  const say = () => page.textContent("#contactSay"), words = key => page.evaluate(key => t(key), key), send = () => page.click("#contactSend");
+  await page.evaluate(() => { const real = fetch; window.fetch = (...a) => { window.fetch = real; window.posted = Object.fromEntries([...a[1].body].map(([k, v]) => [k, v.name ?? v])); return real(...a); }; });
+  await send();
+  assert.equal(await say(), await words("contact_missing"));
+  await page.click("#contact .choices label:nth-child(2)");
+  await page.fill("#contactSubject", "عنوان");
+  await page.fill("#contactMessage", "تفاصيل");
+  await page.fill("#contactEmail", "someone@");
+  await send();
+  assert.equal(await say(), await words("contact_bad_email"));
+  await page.fill("#contactEmail", "");                                       // it may stay empty
+  if (picture) {
+    await page.setInputFiles("#contactPicture", { name: "big.png", mimeType: "image/png", buffer: Buffer.alloc(7_000_001) });
+    await send();
+    assert.equal(await say(), await words("contact_big"));
+    await page.setInputFiles("#contactPicture", { name: "screen.png", mimeType: "image/png", buffer: Buffer.alloc(1000, 1) });
+  }
+  await send();
+  await page.waitForFunction(() => $("contactSay").textContent === t("contact_sent"));
+  assert.deepEqual(await page.evaluate(() => posted), { "form-name": "contact", ayah, website: "", kind: "suggestion", title: "عنوان", message: "تفاصيل", email: "", ...(picture && { picture: "screen.png" }) });
+  assert.equal(await page.inputValue("#contactMessage"), "");
+  const sent = requests.filter(r => r.startsWith("POST"));
+  assert.equal(sent.at(-1), `POST ${server}`);
+  requests.splice(requests.lastIndexOf(sent.at(-1)), 1);                      // the counts below are of recordings only
+}
+
 // 1. Someone records everything, as a training voice.
 await open("#train");
 await shot("1-consent-ar");
+assert.equal(await page.isVisible("#contact"), !!server);
+if (server) await write("");
 assert.equal(await ready(), false);
 await page.fill("#name", " ");
 await page.check("input[value='wired headset']", { force: true });
@@ -105,6 +135,10 @@ for (let i = 0; i < 10; i++) {                             // the counter goes t
   assert.equal(c.name, `${c.id}_normal`);
   assert.equal(await page.textContent("#text"), await page.evaluate(id => PAGE.ayat[id], c.id));
   assert.equal(await page.textContent("#place"), await page.evaluate(([k, n]) => t(k, { n }), [i < 8 ? "place" : "place_more", i + 1]));
+  if (i === 1 && server) {                                 // the recordings are still there after writing to us
+    await write(`${+c.id.slice(0, 3)}:${+c.id.slice(3)}`, true);
+    assert.deepEqual(await page.evaluate(() => [takes.size, at]), [1, 1]);
+  }
   await page.click("#rec");
   await recording();
   await page.waitForTimeout(1100);
@@ -150,6 +184,15 @@ assert.ok(split.sizes.every(n => n < 4_300_000));
 
 if (server) {                                             // one set from each device
   await shot("5b-sent-ar");
+  await write("");
+  const working = server;
+  await page.route(working, route => route.abort());        // no connection: what they wrote stays
+  await page.click("#contact .choices label"); await page.fill("#contactSubject", "a"); await page.fill("#contactMessage", "b"); await page.click("#contactSend");
+  await page.waitForFunction(() => $("contactSay").textContent === t("contact_failed"));
+  assert.equal(await page.inputValue("#contactMessage"), "b");
+  await page.unroute(working);
+  requests.splice(requests.findLastIndex(r => r.startsWith("POST")), 1);
+  errors.splice(errors.findIndex(e => e.includes("ERR_FAILED")), 1);
   assert.equal(await page.isVisible("#more"), false);
   await page.reload();
   assert.deepEqual([await page.isVisible("#already"), await page.isVisible("#consent")], [true, false]);

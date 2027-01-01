@@ -19,6 +19,10 @@ if (import.meta.main ?? process.argv[1] === import.meta.filename) {
   http.createServer(async (q, a) => {
     if (q.method === "GET" && q.url === "/") return a.setHeader("Content-Type", "text/html").end(readFileSync(new URL("../fast_test/record_others.html", import.meta.url)));
     const parts = []; for await (const p of q) parts.push(p);
+    if (q.method === "POST" && q.url === "/") {       // Netlify's forms service does this part online
+      console.log("message", Buffer.concat(parts).length, "bytes");
+      return a.end("ok");
+    }
     const r = await receive(new Request(`http://localhost${q.url}`, { method: q.method, headers: { "content-length": q.headers["content-length"] ?? "0" },
       body: parts.length ? Buffer.concat(parts) : undefined }), store);
     console.log(q.method, q.url.split("?")[0].replace(/\w{8}$/, "CODE"), r.status);
