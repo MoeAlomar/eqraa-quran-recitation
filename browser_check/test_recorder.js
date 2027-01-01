@@ -24,7 +24,7 @@ async function open(hash = "") {
   page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
   await page.goto(page_url + hash);
 }
-const shot = name => shots && page.screenshot({ path: path.join(shots, `${name}.png`), fullPage: true });
+const shot = name => shots && page.screenshot({ path: path.join(shots, `${name}.png`), fullPage: true, animations: "disabled" });
 const ready = () => page.isEnabled("#go");
 // The page may say it is recording only when sound really arrives, or a quick reciter loses the first letter.
 async function recording() {

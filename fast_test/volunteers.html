@@ -5,7 +5,7 @@
 <!-- The browser lets this page talk only to the server it came from, and to nobody else. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline'; font-src data:; media-src blob:; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1c2f66">
+<meta name="theme-color" content="#0a0908">
 <title>Eqraa | إقرأ</title>
 <meta name="description" content="اقرأ 8 آيات قصيرة من جوالك، وساعدنا في بناء أداة تعين على مراجعة القرآن.">
 <meta property="og:title" content="ساعدنا بتلاوتك">
@@ -14,106 +14,126 @@
 <!-- Fonts, all under the SIL Open Font License 1.1 (https://openfontlicense.org): Amiri Quran, Reem Kufi, Readex Pro.
      The full notices are in fast_test/fonts/LICENSES.txt of the project. -->
 <style>
-/* The colours come from the Blue Quran: gold Kufic on indigo, with a silver rosette at the end of a verse. */
+/* The colours of the Kaaba: black silk woven in black, and the gold belt around it. The belt under the page's name is woven
+   one panel for each ayah. Its pattern is only shapes, never words. */
 @font-face { font-family:Quran; src:url("/*FONT quran*/"); }
 @font-face { font-family:Title; src:url("/*FONT title-latin*/"); }
 @font-face { font-family:Title; src:url("/*FONT title-arabic*/"); unicode-range:U+600-6FF; }
 @font-face { font-family:Body; font-weight:160 700; src:url("/*FONT body-latin*/"); }
 @font-face { font-family:Body; font-weight:160 700; src:url("/*FONT body-arabic*/"); unicode-range:U+600-6FF; }
-:root { --indigo:#1c2f66; --deep:#14234f; --gold:#ecc979; --silver:#b9c6e2; --paper:#f1f4fa; --red:#c5303a; }
+:root { --silk:#0a0908; --thread:#110f0d; --raised:#171411; --gold:#d6ad52; --pale:#f1dca6; --seam:#5f4e2a; --marble:#f2eee6; --dim:#b8b0a2; --red:#b8322f;
+  color-scheme:dark; accent-color:var(--gold); }
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
-body { margin:0; min-height:100dvh; background:var(--paper); color:var(--deep); font:400 1.0625rem/1.7 Body, system-ui, sans-serif; }
-body.reciting { background:var(--indigo); color:var(--paper); }
+/* black thread on black silk: the zigzag of the covering */
+body { margin:0; min-height:100dvh; color:var(--marble); font:400 1.0625rem/1.75 Body, system-ui, sans-serif; background-color:var(--silk);
+  background-image:linear-gradient(135deg, var(--thread) 25%, transparent 25%), linear-gradient(225deg, var(--thread) 25%, transparent 25%),
+    linear-gradient(315deg, var(--thread) 25%, transparent 25%), linear-gradient(45deg, var(--thread) 25%, transparent 25%);
+  background-position:-1.5rem 0, -1.5rem 0, 0 0, 0 0; background-size:3rem 3rem; }
+/* a slow light across the silk */
+body::before { content:""; position:fixed; inset:-30% -60%; z-index:-1; pointer-events:none; background:radial-gradient(closest-side, #d6ad5217, transparent);
+  animation:light 26s ease-in-out infinite alternate; }
+@keyframes light { from { transform:translate(-22%, -24%); } to { transform:translate(22%, 16%); } }
 main { max-width:34rem; min-height:100dvh; margin:0 auto; display:flex; flex-direction:column;
   padding:max(1rem, env(safe-area-inset-top)) 1.25rem max(1.25rem, env(safe-area-inset-bottom)); }
+main > section, main > form { animation:arrive .7s cubic-bezier(.2,.7,.2,1); }
+@keyframes arrive { from { opacity:0; transform:translateY(.6rem); } }
 h1, h2 { margin:0; text-wrap:balance; }
-h1 { font:600 2.5rem/1.35 Title, Body, sans-serif; }
-h2, legend { font:600 1.2rem/1.5 Body, sans-serif; }
+h1 { font:600 2.6rem/1.35 Title, Body, sans-serif; color:var(--gold); }
+h2, legend { font:600 1.2rem/1.5 Body, sans-serif; color:var(--pale); }
 p { margin:0; }
-button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; min-height:2.9rem; padding:.5rem 1rem; border-radius:.6rem; }
-button:disabled { opacity:.35; cursor:default; }
-:focus-visible { outline:3px solid currentColor; outline-offset:3px; }
-.main { width:100%; background:var(--indigo); color:#fff; font-weight:600; min-height:3.5rem; }
-.reciting .main { background:var(--gold); color:var(--deep); }
-.link { text-decoration:underline; text-underline-offset:.3em; padding-inline:0; }
-.small { font-size:.9rem; opacity:.85; }
+button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; min-height:2.9rem; padding:.5rem 1rem; border-radius:2px; transition:background-color .35s, border-color .35s, opacity .35s; }
+button:disabled { opacity:.4; cursor:default; }
+:focus-visible { outline:2px solid var(--pale); outline-offset:3px; }
+[tabindex="-1"]:focus-visible { outline:0; }       /* titles that only the page moves to */
+.main { width:100%; background:var(--gold); color:#140f05; font-weight:600; min-height:3.5rem; }
+.main:active { background:var(--pale); }
+.link { text-decoration:underline; text-decoration-color:var(--seam); text-underline-offset:.35em; padding-inline:0; }
+.small { font-size:.9rem; color:var(--dim); }
 .away { visibility:hidden; }
 #missing, #saved, #ready { margin-top:.6rem; }
 header { display:flex; justify-content:space-between; align-items:center; }
-header .name { font:600 1.4rem Title; }
-#draft { background:var(--red); color:#fff; padding:.5rem .8rem; border-radius:.4rem; font-size:.9rem; }
+header .name { font:600 1.5rem Title; color:var(--gold); }
+#draft { background:var(--red); color:#fff; padding:.5rem .8rem; border-radius:2px; font-size:.9rem; }
+
+/* the belt */
+#beads { position:relative; display:flex; list-style:none; margin:.7rem 0 0; padding:3px 0; border-block:1px solid var(--gold); overflow:hidden; }
+#beads li { flex:1; border-inline-end:1px solid var(--seam); } #beads li:last-child { border:0; }
+#beads svg { width:100%; display:block; fill:none; stroke:var(--gold); stroke-width:1.3; stroke-linejoin:round; }
+#beads path { stroke-dasharray:1; stroke-dashoffset:1; transition:stroke-dashoffset 1.4s cubic-bezier(.4,0,.2,1); }
+#beads .heart { fill:var(--gold); stroke:none; opacity:0; transition:opacity .8s .8s; }
+#beads .full path { stroke-dashoffset:0; } #beads .full .heart { opacity:1; }
+#beads .now { background:#d6ad5222; }
+#beads.whole::after { content:""; position:absolute; inset:0; background:linear-gradient(100deg, transparent 40%, #fff3cf66 50%, transparent 60%); transform:translateX(-100%); animation:shine 2.6s .9s ease-in-out both; }
+@keyframes shine { to { transform:translateX(100%); } }
 
 /* 1. consent */
-#consent { display:grid; gap:1.9rem; padding-block:1.6rem 1rem; }
+#consent { display:grid; gap:2rem; padding-block:1.8rem 1rem; }
 #consent .open { display:grid; gap:.8rem; }
 #points, #tips { margin:.7rem 0 0; padding:0; list-style:none; display:grid; gap:.75rem; }
 #points li, #tips li { padding-inline-start:1.9rem; position:relative; }
-#points svg, #tips svg { position:absolute; inset-inline-start:0; top:.4rem; width:1.05rem; height:1.05rem; fill:none; stroke:var(--indigo); stroke-width:9; }
-#tips svg { stroke:var(--gold); }
+#points svg, #tips svg { position:absolute; inset-inline-start:0; top:.45rem; width:1rem; height:1rem; fill:none; stroke:var(--gold); stroke-width:8; }
 fieldset { border:0; margin:0; padding:0; min-width:0; }
 legend { padding:0 0 .6rem; }
 .choices { display:flex; flex-wrap:wrap; gap:.55rem; }
 .choices label { position:relative; }
 .choices input { position:absolute; inset:0; opacity:0; width:100%; height:100%; margin:0; cursor:pointer; }
-.choices span { display:block; padding:.5rem 1rem; border:1.5px solid #8d9cc4; border-radius:2rem; background:#fff; }
-.choices input:checked + span { background:var(--indigo); border-color:var(--indigo); color:#fff; }
-.choices input:focus-visible + span { outline:3px solid var(--indigo); outline-offset:3px; }
+.choices span { display:block; padding:.5rem 1rem; border:1px solid #8a733f; border-radius:2px; background:var(--raised); transition:background-color .35s, color .35s, border-color .35s; }
+.choices input:checked + span { background:var(--gold); border-color:var(--gold); color:#140f05; }
+.choices input:focus-visible + span { outline:2px solid var(--pale); outline-offset:3px; }
 .tick { display:flex; gap:.8rem; align-items:flex-start; padding:.45rem 0; cursor:pointer; }
-.tick input { flex:none; width:1.5rem; height:1.5rem; margin:.15rem 0 0; accent-color:var(--indigo); }
+.tick input { flex:none; width:1.5rem; height:1.5rem; margin:.15rem 0 0; }
 
 /* 2. reciting */
-#recite { flex:1; display:flex; flex-direction:column; padding-top:.9rem; }
-#beads { display:flex; justify-content:space-between; list-style:none; margin:0 0 .4rem; padding:0; }
-#beads svg { width:1.35rem; height:1.35rem; display:block; overflow:visible; fill:none; stroke:var(--silver); stroke-width:6; opacity:.6; }
-#beads .now svg { stroke:var(--gold); opacity:1; transform:scale(1.3); }
-#beads .full svg { stroke:var(--gold); opacity:1; }
-#beads .full svg { fill:var(--gold); }
+#recite { flex:1; display:flex; flex-direction:column; padding-top:.7rem; }
 #ayah { flex:1; display:grid; place-content:center; text-align:center; padding:1rem 0; }
-#text { font:clamp(1.9rem, 8.6vw, 2.75rem)/2.25 Quran, serif; color:var(--gold); text-wrap:balance; }
+#text { font:clamp(1.9rem, 8.6vw, 2.75rem)/2.25 Quran, serif; color:var(--pale); text-wrap:balance; }
 #text.long { font-size:clamp(1.5rem, 6.6vw, 2.2rem); line-height:2.1; }
-#enough { text-align:center; font-weight:600; }
+#enough { text-align:center; font-weight:600; color:var(--pale); }
 #place { text-align:center; }
 #controls { display:grid; justify-items:center; gap:.5rem; }
 #rec { position:relative; width:9rem; height:9rem; padding:0; border-radius:50%; }
 #rec svg { width:100%; height:100%; overflow:visible; display:block; }
-#rec .edge { fill:none; stroke:var(--gold); stroke-width:2.5; }
-#rec .voice { fill:var(--gold); opacity:.35; transform-origin:50px 50px; transform:scale(calc(.6 + .55 * var(--voice, 0))); transition:transform .08s linear; }
-#rec .dot { fill:var(--gold); }
+#rec .edge { fill:none; stroke:var(--gold); stroke-width:1.6; stroke-linejoin:round; transform-origin:50px 50px; }
+#rec .voice { fill:var(--gold); opacity:.3; transform-origin:50px 50px; transform:scale(calc(.6 + .5 * var(--voice, 0))); transition:transform .12s ease-out; }
+#rec .dot { fill:var(--gold); transition:fill .5s; }
 #rec .square { display:none; fill:#fff; }
-#rec.on .dot { fill:var(--red); } #rec.on .square { display:block; }
+#rec.on .dot { fill:var(--red); } #rec.on .square { display:block; } #rec.on .edge { animation:turn 24s linear infinite; }
+@keyframes turn { to { transform:rotate(1turn); } }
 #say { min-height:1.7em; text-align:center; }
-#say.bad { font-weight:600; color:#ffd0c9; }
-.pair { display:flex; gap:.6rem; width:100%; } .pair button { flex:1; border:1.5px solid var(--silver); }
-#after { display:grid; gap:.6rem; width:100%; }
+#say.bad { font-weight:600; color:#ffb9b0; }
+.pair { display:flex; gap:.6rem; width:100%; } .pair button { flex:1; border:1px solid #8a733f; background:var(--raised); }
+#after { display:grid; gap:.6rem; width:100%; animation:arrive .6s cubic-bezier(.2,.7,.2,1); }
 footer { display:flex; justify-content:space-between; gap:1rem; align-items:center; margin-top:.6rem; }
 
 /* 3. sending */
 #send, #before, #already { flex:1; display:grid; align-content:center; gap:1.5rem; }
-#code { font:600 2.6rem/1.2 Body; letter-spacing:.12em; color:var(--gold); direction:ltr; text-align:start; }
+#code { font:600 2.6rem/1.2 Body; letter-spacing:.12em; color:var(--pale); direction:ltr; text-align:start; }
 html[dir=rtl] #code { text-align:end; }
 #remove { display:grid; justify-items:start; } #removeBox { display:grid; gap:.6rem; width:100%; }
-.field { font:inherit; padding:.5rem .8rem; border:1.5px solid #8d9cc4; border-radius:.6rem; width:100%; background:#fff; color:var(--deep); }
+.field { font:inherit; padding:.5rem .8rem; border:1px solid #8a733f; border-radius:2px; width:100%; background:var(--raised); color:var(--marble); transition:border-color .35s; }
+.field:focus { border-color:var(--gold); }
 #removeCode { font:600 1.4rem Body; letter-spacing:.12em; text-transform:uppercase; }
 #credit { margin-top:1.2rem; }
 
 /* writing to us: under every screen */
 .reciting main { min-height:calc(100dvh - 4.2rem); }      /* its title shows at the bottom, so people know it is there */
-#contact { background:#fff; color:var(--deep); padding:1.1rem 1.25rem max(2rem, env(safe-area-inset-bottom)); }
+#contact { position:relative; border-top:1px solid var(--gold); background:#100e0cf2; padding:1.1rem 1.25rem max(2rem, env(safe-area-inset-bottom)); }
+#contact::before { content:""; position:absolute; inset:3px 0 auto; border-top:1px solid var(--seam); }
 #contact form { max-width:31.5rem; margin:0 auto; display:grid; gap:1.2rem; }
 #contact form > div { display:grid; gap:.4rem; }
-#contact .main { background:var(--indigo); color:#fff; }
 #contact textarea { min-height:7rem; resize:vertical; display:block; }
 #contact [type=email] { direction:ltr; }
 #contact .trap { display:none; }
-#contactSay:empty { display:none; } #contactSay { font-weight:600; }
+#contactSay:empty { display:none; } #contactSay { font-weight:600; color:var(--pale); }
 @media (max-height:42rem) { #rec { width:7rem; height:7rem; } #text { line-height:2; } }
-@media (prefers-reduced-motion:reduce) { #rec .voice { transition:none; } }
+@media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
 </style>
 </head>
 <body>
 <main>
   <header><span class="name">إقرأ</span><button id="language" class="link"></button></header>
+  <ol id="beads" aria-hidden="true"></ol>
   <p id="draft" lang="en" dir="ltr" hidden>Draft: the Arabic text has not been checked yet. Don't share this page.</p>
 
   <section id="already" hidden>
@@ -130,7 +150,7 @@ html[dir=rtl] #code { text-align:end; }
     </div>
     <p data-t="noise"></p>
     <fieldset id="sex"></fieldset>
-    <div><label for="age" data-t="age" style="display:block; margin-bottom:.6rem; font:600 1.2rem/1.5 Body, sans-serif"></label><input id="age" class="field" inputmode="numeric" maxlength="2" autocomplete="off" dir="ltr" style="max-width:6rem; text-align:center">
+    <div><label for="age" data-t="age" style="display:block; margin-bottom:.6rem; font:600 1.2rem/1.5 Body, sans-serif; color:var(--pale)"></label><input id="age" class="field" inputmode="numeric" maxlength="2" autocomplete="off" dir="ltr" style="max-width:6rem; text-align:center">
       <p id="young" role="status" style="margin-top:.5rem"></p></div>
     <fieldset id="tajweed"></fieldset>
     <div><fieldset id="riwayah"></fieldset><p id="warsh" role="status" style="margin-top:.5rem"></p></div>
@@ -157,7 +177,6 @@ html[dir=rtl] #code { text-align:end; }
   </section>
 
   <section id="recite" hidden>
-    <ol id="beads" aria-hidden="true"></ol>
     <p id="place" class="small"></p>
     <div id="ayah"><div id="text" lang="ar" dir="rtl"></div></div>
     <div id="controls">
@@ -213,18 +232,21 @@ const PIECE = 4_000_000;            // sent in small zips, because the server ta
 let counts = {};                    // recordings of each ayah so far
 let lang = "ar", sent = "", consent = null, clips = [], at = 0, live = null, busy = false, saved = true, said = null, file = null;
 
-// The end-of-verse rosette: a circle with eight petals.
-const ROSETTE = (() => {
-  const point = (k, r) => [50 + r * Math.sin(k * Math.PI / 8), 50 - r * Math.cos(k * Math.PI / 8)].map(x => x.toFixed(2)).join(" ");
-  let d = `M${point(-1, 38)}`;
-  for (let k = 0; k < 16; k += 2) d += `Q${point(k, 58)} ${point(k + 1, 38)}`;
-  return d + "Z";
-})();
-document.querySelectorAll("#rec path").forEach(p => p.setAttribute("d", ROSETTE));
+// A star with eight points, as two squares make it.
+const ROSETTE = "M" + Array.from({length: 16}, (_, k) => [50 + (k % 2 ? 36.7 : 48) * Math.sin(k * Math.PI / 8), 50 - (k % 2 ? 36.7 : 48) * Math.cos(k * Math.PI / 8)].map(x => x.toFixed(2)).join(" ")).join("L") + "Z";
+document.querySelector("#rec .voice").setAttribute("d", ROSETTE);
+document.querySelector("#rec .edge").setAttribute("d", "M16.1 16.1H83.9V83.9H16.1ZM50 2L98 50L50 98L2 50Z");
 function rosette() {
   const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS(s.namespaceURI, "path");
   s.setAttribute("viewBox", "0 0 100 100"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", ROSETTE); s.append(p);
   return s;
+}
+
+// The belt: eight panels, one for each ayah. It is whole on the other screens.
+$("beads").innerHTML = `<li><svg viewBox="0 0 48 34"><path pathLength="1" d="M3 17L8 9V4H19L24 1L29 4H40V9L45 17L40 25V30H29L24 33L19 30H8V25Z"/><path pathLength="1" d="M17 10H31V24H17Z"/><path pathLength="1" d="M24 7.1L33.9 17L24 26.9L14.1 17Z"/><path class="heart" d="M24 12.5L28.5 17L24 21.5L19.5 17Z"/><path class="heart" d="M10.5 15L12 17L10.5 19L9 17ZM37.5 15L39 17L37.5 19L36 17Z"/></svg></li>`.repeat(GOAL);
+function belt(whole) {
+  $("beads").classList.toggle("whole", whole);
+  [...$("beads").children].forEach((b, i) => { b.className = `${whole || clips[i] && takes.has(clips[i].name) ? "full" : ""} ${!whole && i === at ? "now" : ""}`; });
 }
 
 // ---- words, in one language at a time
@@ -331,7 +353,6 @@ $("consent").onsubmit = e => {
   if (consent.microphone === "other") consent.microphone_other = $("other").value.trim();
   for (const id of ["sex", "tajweed", "riwayah"]) consent[id] = chosen(id);
   clips = []; addClip();
-  $("beads").replaceChildren(...Array.from({length: GOAL}, () => { const li = document.createElement("li"); li.append(rosette()); return li; }));
   go("before"); show(); $("tipsTitle").focus();
 };
 $("begin").onclick = () => {
@@ -343,6 +364,7 @@ function go(screen) {
   $("remove").hidden = !ONLINE || screen !== "consent";
   document.body.classList.toggle("reciting", screen !== "consent");
   $("credit").hidden = screen === "recite";     // leave the room to the ayah
+  belt(screen !== "recite" && screen !== "before");
   $("contactSay").textContent = "";
   scrollTo(0, 0);
 }
@@ -351,12 +373,11 @@ function go(screen) {
 function say(key, bad) { said = key ? {key, bad} : null; $("say").textContent = key ? t(key) : ""; $("say").classList.toggle("bad", !!bad); }
 function show() {
   const c = clips[at], have = takes.has(c.name);
+  if ($("text").textContent !== PAGE.ayat[c.id] && !matchMedia("(prefers-reduced-motion:reduce)").matches) $("text").animate({opacity: [0, 1]}, 700);
   $("text").textContent = PAGE.ayat[c.id];
   $("text").classList.toggle("long", PAGE.ayat[c.id].split(" ").length > 8);
   $("place").textContent = t(at < GOAL ? "place" : "place_more", {n: at + 1});
-  [...$("beads").children].forEach((b, i) => {
-    b.className = `${clips[i] && takes.has(clips[i].name) ? "full" : ""} ${i === at ? "now" : ""}`;
-  });
+  belt(false);
   $("rec").hidden = have && !live;
   $("rec").classList.toggle("on", !!live);
   $("rec").disabled = busy;
@@ -507,6 +528,7 @@ $("draft").hidden = T.arabic_checked;
 $("remove").hidden = !ONLINE;
 $("name").value = remember().name || "";
 setLanguage("ar"); once();
+setTimeout(() => belt(true), 200);        // after the first drawing, so people see it being woven
 if (ONLINE) fetch("counts").then(r => r.json()).then(c => { counts = c; }).catch(() => {});       // without it, chance alone decides
 </script>
 </body>
