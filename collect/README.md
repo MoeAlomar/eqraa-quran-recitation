@@ -20,7 +20,7 @@ We use a bucket and not a dataset, because a dataset keeps old versions. A file 
 ## Put it online
 
 1. On Hugging Face, create a **private** bucket, and a fine-grained access token that can write to that bucket only.
-2. In Cloudflare, create a Worker from this repository, with `collect` as its folder and `npx wrangler deploy` as the deploy command. `wrangler.jsonc` holds the settings.
+2. In Cloudflare, create a Worker from this repository, named `eqraa-website`, with `collect` as its path and `npx wrangler deploy --config wrangler.jsonc` as the deploy command. `wrangler.jsonc` holds the settings. Every push to its production branch then goes online by itself.
 3. In the Worker's settings, add two secrets: `HF_TOKEN`, and `SUPPORT_INBOX`, the inbox that gets the messages. They never go in the code.
 4. For the emails, the domain must be on Cloudflare with Email Routing on, and `SUPPORT_INBOX` must be a verified destination address.
 
