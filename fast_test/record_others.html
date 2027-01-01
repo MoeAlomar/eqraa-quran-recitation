@@ -4015,11 +4015,9 @@ const chance = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;       // 
 // One voice is for training or for testing, never both. One device in 5 is for testing, or every link that ends in #test.
 const newGroup = () => ["train", "test"].find(g => location.hash === `#${g}`) || (chance(5) ? "train" : "test");
 
-// The next ayah, by chance. Test voices read the same test ayat first, so that their results can be compared.
+// The next ayah, by chance, for training and test voices alike.
 function draw() {
   const used = new Set(clips.map(c => c.id)), fresh = ids => ids.filter(id => !used.has(id));
-  const test = consent.group === "test" ? fresh(PAGE.test) : [];
-  if (test.length) return test[chance(test.length)];
   // A hat with 2 papers for each ayah, 3 if it has ض or غ, and 4 if it has ظ. The paper we take decides the kind of ayah.
   const all = Object.keys(PAGE.ayat).filter(id => !PAGE.test.includes(id));
   const hat = all.flatMap(id => Array(2 * boost(id)).fill(id)), kind = boost(hat[chance(hat.length)]);

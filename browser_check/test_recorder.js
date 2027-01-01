@@ -204,11 +204,14 @@ const drawn = await page.evaluate(() => {
   const test = person("test"), many = Array.from({ length: 140 }, () => person("train")).flat(),
     part = (ids, w) => ids.filter(id => boost(id) === w).length / ids.length, kinds = [2, 1.5, 1].map(w => ({ w, list: part(all, w), drawn: part(many, w) })),
     groups = Array.from({ length: 200 }, () => newGroup());
+  const two = Array.from({ length: 200 }, () => [person("test"), person("test")].map(ids => ids.slice(0, 8))).filter(([a, b]) => a.some(id => b.includes(id))).length;
   [consent, clips, counts] = before;
-  return { kinds, least: least.every(id => rare.has(id)), n: [new Set(least).size, new Set(test).size],
-    test: test.slice(0, 16).sort().join() === [...PAGE.test].sort().join(), tests: groups.filter(g => g === "test").length };
+  return { two, kinds, least: least.every(id => rare.has(id)), n: [new Set(least).size, new Set(test).size],
+    test: !test.some(id => PAGE.test.includes(id)), tests: groups.filter(g => g === "test").length };
 });
 assert.deepEqual([drawn.least, drawn.test, drawn.n[1]], [true, true, 30]);
+assert.ok(drawn.two < 20, `${drawn.two} of 200 pairs of people share an ayah`);
+console.log(`${drawn.two} of 200 pairs of people share an ayah in their first 8`);
 const sum = drawn.kinds.reduce((n, k) => n + k.w * k.list, 0);
 for (const k of drawn.kinds) {                             // ظ 2 times, ض and غ 1.5 times, the rest once
   assert.ok(Math.abs(k.drawn - k.w * k.list / sum) < 0.03, JSON.stringify(k));
@@ -244,7 +247,7 @@ const some = await finished();
 await shot("7-send-en");
 assert.equal(Object.keys(some.files).length, 3);
 assert.equal(some.consent.group, "test");
-assert.ok(Object.keys(some.files).slice(1).every(f => plan.test.includes(f.split("_")[0])));
+assert.ok(Object.keys(some.files).slice(1).every(f => !plan.test.includes(f.split("_")[0])));
 assert.deepEqual([some.consent.microphone, some.consent.microphone_other], ["other", "Car microphone"]);
 
 // 3. Every ayah fits a small phone. (Checking all of them takes a while.)
